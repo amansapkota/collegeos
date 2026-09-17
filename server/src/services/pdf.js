@@ -8,6 +8,7 @@ const PDFDocument = require('pdfkit');
 const settings = require('./settings');
 const env = require('../config/env');
 const qr = require('./qr');
+const template = require('./cardTemplate');
 
 const LOGO = path.join(__dirname, '..', '..', 'assets', 'logo-light.png');
 // Knockout version, for the coloured band on an ID card.
@@ -395,129 +396,188 @@ async function payslip(res, p) {
   doc.end();
 }
 
-// --- Student ID cards -------------------------------------------------------
+// --- ID cards ---------------------------------------------------------------
 //
-// Cards are drawn at CR80 size (85.6 x 54 mm, the bank-card size every card
-// printer and lanyard holder expects) and laid out 2 x 5 on A4 with cut marks,
-// so a college with no card printer can still print and guillotine a sheet.
+// Drawn at CR80 (85.6 x 54 mm), the bank-card size every card printer, holder
+// and lanyard expects. Which lines appear is the college's choice, not ours:
+// the template service decides, and a card may be printed one-sided or with a
+// back. Sheets lay fronts and backs on alternating pages so a duplex printer
+// (or a second pass through a normal one) lines them up.
 
 const MM = 2.834645669; // points per millimetre
 const CARD_W = 85.6 * MM;
 const CARD_H = 54 * MM;
+const CARD_R = 3.2 * MM;
 
 function cardPhoto(doc, avatarPath, x, y, w, h) {
   const full = avatarPath ? path.join(env.uploads.dir, avatarPath) : null;
   if (full && fs.existsSync(full)) {
     try {
-      doc.save().roundedRect(x, y, w, h, 5).clip();
+      doc.save().roundedRect(x, y, w, h, 4).clip();
       doc.image(full, x, y, { cover: [w, h], align: 'center', valign: 'center' });
       doc.restore();
+      doc.roundedRect(x, y, w, h, 4).lineWidth(0.6).stroke('#ffffff');
       return;
     } catch (e) { /* unreadable image: fall through to the placeholder */ }
   }
-  doc.save().roundedRect(x, y, w, h, 5).fill('#eef2f9');
-  doc.fillColor('#9aa4b8').font('Helvetica').fontSize(7)
-    .text('PHOTO', x, y + h / 2 - 4, { width: w, align: 'center' });
+  doc.save().roundedRect(x, y, w, h, 4).fill('#eef2f9');
+  doc.fillColor('#9aa4b8').font('Helvetica').fontSize(6)
+    .text('PHOTO', x, y + h / 2 - 3, { width: w, align: 'center' });
   doc.restore();
 }
 
-// Draws one card with its top-left corner at (x, y).
-function drawCard(doc, c, b, x, y) {
-  const pad = 10;
+// Label above value, the way an identity document reads.
+function cardLines(doc, lines, x, y, width, { gap = 13.5, labelSize = 5, valueSize = 7.2 } = {}) {
+  let cursor = y;
+  for (const line of lines) {
+    doc.font('Helvetica').fontSize(labelSize).fillColor(MUTED)
+      .text(String(line.label).toUpperCase(), x, cursor, { width, characterSpacing: 0.4, lineBreak: false });
+    doc.font('Helvetica-Bold').fontSize(valueSize).fillColor(INK)
+      .text(String(line.value), x, cursor + labelSize + 1.4, { width, height: valueSize + 2, ellipsis: true, lineBreak: false });
+    cursor += gap;
+  }
+  return cursor;
+}
+
+function cardFront(doc, c, b, tpl, x, y) {
+  const pad = 9;
+  const accent = tpl.accent || NAVY;
 
   doc.save();
-  doc.roundedRect(x, y, CARD_W, CARD_H, 8).fill('#ffffff');
+  doc.roundedRect(x, y, CARD_W, CARD_H, CARD_R).fill('#ffffff');
 
   // Header band.
-  const bandH = 34;
-  doc.save().roundedRect(x, y, CARD_W, bandH + 8, 8).clip();
-  // Navy, not brand blue: the logo's own blue wordmark has to stay readable.
+  const bandH = 30;
+  doc.save().roundedRect(x, y, CARD_W, CARD_H, CARD_R).clip();
   const band = doc.linearGradient(x, y, x + CARD_W, y + bandH);
-  band.stop(0, NAVY).stop(1, '#0a3fa3');
-  doc.rect(x, y, CARD_W, bandH + 8).fill(band);
-  doc.restore();
+  band.stop(0, accent).stop(1, shade(accent, 0.22));
+  doc.rect(x, y, CARD_W, bandH).fill(band);
 
-  // Our own logo has a knockout version made for a dark band. A college's
-  // uploaded logo has not, so it sits on a white chip where any colours work.
   const ownBrand = !b.logo || b.logo.own;
   if (ownBrand && fs.existsSync(LOGO_DARK)) {
-    try { doc.image(LOGO_DARK, x + pad, y + 11, { fit: [54, 13] }); } catch (e) { /* skip */ }
+    try { doc.image(LOGO_DARK, x + pad, y + 9, { fit: [48, 12] }); } catch (e) { /* skip */ }
   } else if (b.logo && b.logo.path) {
-    doc.save().roundedRect(x + pad - 3, y + 7, 60, 21, 4).fill('#ffffff').restore();
-    try { doc.image(b.logo.path, x + pad, y + 10, { fit: [54, 15] }); } catch (e) { /* skip */ }
+    doc.save().roundedRect(x + pad - 3, y + 6, 54, 18, 3).fill('#ffffff').restore();
+    try { doc.image(b.logo.path, x + pad, y + 8, { fit: [48, 14] }); } catch (e) { /* skip */ }
   }
-  doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(8)
-    .text(String(b.name || '').toUpperCase(), x + pad + 60, y + 10,
-      { width: CARD_W - pad * 2 - 60, align: 'right', lineGap: -1, height: 10, ellipsis: true });
-  doc.font('Helvetica').fontSize(5.6).fillColor('#c9dcff')
+  doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(7.6)
+    .text(String(b.name || '').toUpperCase(), x + pad + 54, y + 8,
+      { width: CARD_W - pad * 2 - 54, align: 'right', height: 10, ellipsis: true, lineBreak: false });
+  doc.font('Helvetica').fontSize(5.2).fillColor('#dbe6ff')
     .text(c.holder_type === 'staff' ? 'STAFF IDENTITY CARD' : 'STUDENT IDENTITY CARD',
-      x + pad + 60, y + 21, { width: CARD_W - pad * 2 - 60, align: 'right' });
+      x + pad + 54, y + 18, { width: CARD_W - pad * 2 - 54, align: 'right', characterSpacing: 0.5, lineBreak: false });
+  doc.restore();
 
-  // Photo.
-  const photoW = 46;
-  const photoH = 58;
-  const top = y + bandH + 12;
-  cardPhoto(doc, c.avatar_path, x + pad, top, photoW, photoH);
+  const top = y + bandH + 9;
+  let textX = x + pad;
+  let textW = CARD_W - pad * 2;
 
-  // QR, right-aligned against the photo's top edge.
-  const qrSize = 46;
-  const qrX = x + CARD_W - pad - qrSize;
-  qr.drawPdf(doc, c.payload, qrX, top, qrSize);
-  doc.font('Helvetica').fontSize(4.6).fillColor(MUTED)
-    .text('SCAN TO CHECK IN', qrX - 8, top + qrSize + 3, { width: qrSize + 16, align: 'center', characterSpacing: 0.3 });
-
-  // Details, between the two.
-  const dx = x + pad + photoW + 10;
-  const dw = qrX - dx - 8;
-  doc.fillColor(INK).font('Helvetica-Bold').fontSize(10)
-    .text(String(c.full_name || ''), dx, top - 1, { width: dw, height: 13, ellipsis: true, lineGap: -2 });
-
-  const rows = (c.holder_type === 'staff'
-    ? [
-      ['Employee no.', c.employee_id],
-      ['Designation', c.designation],
-      ['Department', c.department_name],
-    ]
-    : [
-      ['Admission no.', c.admission_no],
-      ['Programme', c.program_code || c.program_name],
-      ['Batch / section', [c.batch_name, c.section_name].filter(Boolean).join(' · ')],
-    ]).filter(([, v]) => v);
-  let ry = top + 15;
-  for (const [label, value] of rows) {
-    doc.font('Helvetica').fontSize(5.4).fillColor(MUTED)
-      .text(label.toUpperCase(), dx, ry, { width: dw, characterSpacing: 0.4 });
-    doc.font('Helvetica-Bold').fontSize(7.6).fillColor(INK)
-      .text(String(value), dx, ry + 6.6, { width: dw, height: 10, ellipsis: true });
-    ry += 15;
+  if (tpl.show_photo) {
+    const photoW = 22 * MM * 0.8;
+    const photoH = 27 * MM * 0.8;
+    cardPhoto(doc, c.avatar_path, x + pad, top, photoW, photoH);
+    textX = x + pad + photoW + 8;
+    textW = CARD_W - (textX - x) - pad;
   }
 
-  // "If found" line fills the space between the details and the footer, and
-  // is the one thing on a card that helps when it is dropped in a corridor.
-  const contact = [b.phone, b.email].filter(Boolean).join('  ·  ');
-  const fy = y + CARD_H - 16;
-  if (contact) {
-    doc.font('Helvetica').fontSize(5.2).fillColor(MUTED)
-      .text(`If found, please return to ${b.name}${b.address ? `, ${b.address}` : ''}`, x + pad, fy - 13,
-        { width: CARD_W - pad * 2, height: 7, ellipsis: true });
-    doc.font('Helvetica-Bold').fontSize(5.2).fillColor(NAVY)
-      .text(contact, x + pad, fy - 6.5, { width: CARD_W - pad * 2, height: 7, ellipsis: true });
+  const qrSize = tpl.show_qr ? 38 : 0;
+  if (tpl.show_qr) textW -= qrSize + 6;
+
+  doc.font('Helvetica-Bold').fontSize(9.6).fillColor(INK)
+    .text(String(c.full_name || ''), textX, top - 1, { width: textW, height: 12, ellipsis: true, lineBreak: false });
+
+  const lines = template.linesFor(c, (tpl.front_fields || {})[c.holder_type === 'staff' ? 'staff' : 'student']);
+  cardLines(doc, lines.slice(0, 3), textX, top + 14, textW);
+
+  if (tpl.show_qr) {
+    const qrX = x + CARD_W - pad - qrSize;
+    const qrY = top + 2;
+    qr.drawPdf(doc, c.payload, qrX, qrY, qrSize);
   }
 
-  // Footer strip.
-  doc.rect(x, fy, CARD_W, 16).fill('#f1f5fb');
-  doc.font('Helvetica-Bold').fontSize(6).fillColor(NAVY)
-    .text(c.serial, x + pad, fy + 5.4, { width: CARD_W / 2 });
-  doc.font('Helvetica').fontSize(6).fillColor(MUTED)
+  // Footer strip with the serial and validity.
+  const fy = y + CARD_H - 13;
+  doc.save().roundedRect(x, y, CARD_W, CARD_H, CARD_R).clip();
+  doc.rect(x, fy, CARD_W, 13).fill('#eef2f9');
+  doc.restore();
+  doc.font('Helvetica-Bold').fontSize(5.6).fillColor(accent)
+    .text(c.serial, x + pad, fy + 4.2, { width: CARD_W / 2, lineBreak: false });
+  doc.font('Helvetica').fontSize(5.6).fillColor(MUTED)
     .text(
       c.valid_until
         ? `Valid until ${date(c.valid_until)}`
         : (c.holder_type === 'staff' ? 'Valid while employed' : 'Valid while enrolled'),
-      x + CARD_W / 2 - pad, fy + 5.4, { width: CARD_W / 2, align: 'right' },
+      x + CARD_W / 2 - pad, fy + 4.2, { width: CARD_W / 2, align: 'right', lineBreak: false },
     );
 
-  doc.roundedRect(x, y, CARD_W, CARD_H, 8).lineWidth(0.5).stroke(LINE);
+  doc.roundedRect(x, y, CARD_W, CARD_H, CARD_R).lineWidth(0.5).stroke(LINE);
   doc.restore();
+}
+
+function cardBack(doc, c, b, tpl, x, y) {
+  const pad = 9;
+  const accent = tpl.accent || NAVY;
+
+  doc.save();
+  doc.roundedRect(x, y, CARD_W, CARD_H, CARD_R).fill('#ffffff');
+
+  // A thin accent rule instead of a full band: the back is for reading.
+  doc.save().roundedRect(x, y, CARD_W, CARD_H, CARD_R).clip();
+  doc.rect(x, y, CARD_W, 5).fill(accent);
+  doc.restore();
+
+  doc.font('Helvetica-Bold').fontSize(6).fillColor(accent)
+    .text(String(b.name || '').toUpperCase(), x + pad, y + 10,
+      { width: CARD_W - pad * 2, height: 8, ellipsis: true, lineBreak: false });
+
+  const lines = template.linesFor(c, (tpl.back_fields || {})[c.holder_type === 'staff' ? 'staff' : 'student']);
+  const colW = (CARD_W - pad * 2 - 6) / 2;
+  const left = lines.slice(0, Math.ceil(lines.length / 2));
+  const right = lines.slice(Math.ceil(lines.length / 2));
+  cardLines(doc, left, x + pad, y + 21, colW, { gap: 12.5, valueSize: 6.6 });
+  cardLines(doc, right, x + pad + colW + 6, y + 21, colW, { gap: 12.5, valueSize: 6.6 });
+
+  // Terms, signature and the return address.
+  const noteY = y + CARD_H - 34;
+  if (tpl.back_note) {
+    doc.font('Helvetica').fontSize(4.6).fillColor(MUTED)
+      .text(String(tpl.back_note), x + pad, noteY, { width: CARD_W - pad * 2 - 62, height: 16, ellipsis: true });
+  }
+
+  if (tpl.signatory) {
+    const sx = x + CARD_W - pad - 58;
+    doc.moveTo(sx, noteY + 10).lineTo(sx + 58, noteY + 10).lineWidth(0.5).stroke(LINE);
+    doc.font('Helvetica').fontSize(5).fillColor(MUTED)
+      .text(String(tpl.signatory), sx, noteY + 12, { width: 58, align: 'center', lineBreak: false });
+  }
+
+  const contact = [b.phone, b.email].filter(Boolean).join('  ·  ');
+  const fy = y + CARD_H - 13;
+  doc.save().roundedRect(x, y, CARD_W, CARD_H, CARD_R).clip();
+  doc.rect(x, fy, CARD_W, 13).fill('#eef2f9');
+  doc.restore();
+  doc.font('Helvetica').fontSize(4.8).fillColor(MUTED)
+    .text(b.address ? `${b.name}, ${b.address}` : String(b.name || ''), x + pad, fy + 3,
+      { width: CARD_W - pad * 2, height: 6, ellipsis: true, lineBreak: false });
+  if (contact) {
+    doc.font('Helvetica-Bold').fontSize(4.8).fillColor(accent)
+      .text(contact, x + pad, fy + 8, { width: CARD_W - pad * 2, height: 6, ellipsis: true, lineBreak: false });
+  }
+
+  doc.roundedRect(x, y, CARD_W, CARD_H, CARD_R).lineWidth(0.5).stroke(LINE);
+  doc.restore();
+}
+
+// Lightens a hex colour towards white, for the header gradient.
+function shade(hex, amount) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  const mix = (c) => Math.round(c + (255 - c) * amount);
+  const r = mix((n >> 16) & 255);
+  const g = mix((n >> 8) & 255);
+  const bl = mix(n & 255);
+  return `#${((r << 16) | (g << 8) | bl).toString(16).padStart(6, '0')}`;
 }
 
 function cutMarks(doc, x, y) {
@@ -532,44 +592,71 @@ function cutMarks(doc, x, y) {
   doc.restore();
 }
 
-// One card, on a page exactly its own size: what a card printer wants.
-async function idCard(res, card) {
+// One card at its own page size: what a card printer wants. Two-sided cards
+// get a second page for the back.
+async function idCard(res, card, tpl) {
   const b = await brand();
   const doc = new PDFDocument({
     size: [CARD_W, CARD_H], margin: 0, bufferPages: true,
     info: { Title: `ID card ${card.serial}`, Creator: 'Astra College OS' },
   });
   res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `inline; filename="id-card-${String(card.admission_no || card.serial).replace(/[^A-Za-z0-9._-]/g, '_')}.pdf"`);
+  res.setHeader('Content-Disposition', `inline; filename="id-card-${String(card.holder_ref || card.serial).replace(/[^A-Za-z0-9._-]/g, '_')}.pdf"`);
   res.setHeader('Cache-Control', 'private, no-store');
   doc.pipe(res);
-  drawCard(doc, card, b, 0, 0);
+  cardFront(doc, card, b, tpl, 0, 0);
+  if (tpl.two_sided) {
+    doc.addPage({ size: [CARD_W, CARD_H], margin: 0 });
+    cardBack(doc, card, b, tpl, 0, 0);
+  }
   doc.end();
 }
 
-// Many cards on A4 for scissors-and-guillotine printing.
-async function idCardSheet(res, cards) {
+// Many cards on A4. With backs, each sheet of fronts is followed by a sheet of
+// backs in mirrored column order, so feeding the stack through again prints
+// each back behind its own front.
+async function idCardSheet(res, cards, tpl) {
   const b = await brand();
-  const doc = start(res, `id-cards-${new Date().toISOString().slice(0, 10)}.pdf`, 'Student ID cards');
+  const doc = start(res, `id-cards-${new Date().toISOString().slice(0, 10)}.pdf`, 'ID cards');
 
   const cols = 2;
   const rows = 5;
+  const perPage = cols * rows;
   const gapX = 18;
   const gapY = 12;
   const totalW = cols * CARD_W + (cols - 1) * gapX;
   const left = (doc.page.width - totalW) / 2;
   const top = 36;
 
-  cards.forEach((c, i) => {
-    const slot = i % (cols * rows);
-    if (i > 0 && slot === 0) doc.addPage();
-    const x = left + (slot % cols) * (CARD_W + gapX);
-    const y = top + Math.floor(slot / cols) * (CARD_H + gapY);
-    cutMarks(doc, x, y);
-    drawCard(doc, c, b, x, y);
-  });
+  const position = (slot, mirrored) => {
+    const col = slot % cols;
+    const row = Math.floor(slot / cols);
+    const placedCol = mirrored ? cols - 1 - col : col;
+    return [left + placedCol * (CARD_W + gapX), top + row * (CARD_H + gapY)];
+  };
 
-  footer(doc, `${cards.length} card(s) · cut along the marks`);
+  for (let page = 0; page * perPage < cards.length; page += 1) {
+    const slice = cards.slice(page * perPage, (page + 1) * perPage);
+    if (page > 0) doc.addPage();
+    slice.forEach((c, i) => {
+      const [x, y] = position(i, false);
+      cutMarks(doc, x, y);
+      cardFront(doc, c, b, tpl, x, y);
+    });
+
+    if (tpl.two_sided) {
+      doc.addPage();
+      doc.font('Helvetica').fontSize(7).fillColor(MUTED)
+        .text('Backs — print on the reverse of the previous sheet', 36, 18, { width: doc.page.width - 72, align: 'center' });
+      slice.forEach((c, i) => {
+        const [x, y] = position(i, true);
+        cutMarks(doc, x, y);
+        cardBack(doc, c, b, tpl, x, y);
+      });
+    }
+  }
+
+  footer(doc, `${cards.length} card(s)${tpl.two_sided ? ' · fronts and backs on alternating sheets' : ''} · cut along the marks`);
   doc.end();
 }
 

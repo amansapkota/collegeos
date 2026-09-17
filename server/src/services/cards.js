@@ -35,9 +35,16 @@ const CARD_SELECT = `
          COALESCE(s.admission_no, t.employee_id) AS holder_ref,
          CASE WHEN c.staff_id IS NOT NULL THEN 'staff' ELSE 'student' END AS holder_type,
          s.admission_no, s.roll_no, s.program_id, s.section_id, s.batch_id,
-         s.status AS student_status,
+         s.status AS student_status, s.dob, s.blood_group, s.emergency_contact,
+         s.address_current,
+         COALESCE(su.phone, tu.phone) AS phone,
+         COALESCE(su.email, tu.email) AS email,
          t.employee_id, t.designation, t.staff_type, t.status AS staff_status,
+         t.dob AS staff_dob, t.address AS staff_address, t.join_date,
          d.name AS department_name,
+         (SELECT g.full_name FROM student_guardians sg
+            JOIN guardians g ON g.id = sg.guardian_id
+           WHERE sg.student_id = s.id ORDER BY sg.is_primary DESC, g.id LIMIT 1) AS guardian_name,
          p.name AS program_name, p.code AS program_code,
          sec.name AS section_name, b.name AS batch_name
     FROM id_cards c

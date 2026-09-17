@@ -57,7 +57,7 @@ router.put('/settings', can('settings.manage'), asyncHandler(async (req, res) =>
 // in, so it is mounted outside the authenticated router in index.js.
 router.get('/branding', asyncHandler(async (req, res) => {
   const rows = await db.query(
-    "SELECT `key`, value FROM settings WHERE `key` IN ('institution.name','institution.short_name','institution.logo_url','institution.website','institution.address','institution.phone','institution.email')",
+    "SELECT `key`, value FROM settings WHERE `key` IN ('institution.name','institution.short_name','institution.logo_url','institution.logo_url_light','institution.website','institution.address','institution.phone','institution.email')",
   );
   const out = {};
   for (const r of rows) {
@@ -69,6 +69,9 @@ router.get('/branding', asyncHandler(async (req, res) => {
     name: out.name || env.institution.name,
     shortName: out.short_name || env.institution.shortName,
     logoUrl: out.logo_url || env.institution.logoUrl,
+    // A second variant for light backgrounds; a white-on-dark logo disappears
+    // on the light theme, so the app falls back to the name lockup without it.
+    logoLightUrl: out.logo_url_light || null,
     website: out.website || null,
     address: out.address || null,
     phone: out.phone || null,

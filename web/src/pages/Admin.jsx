@@ -332,6 +332,7 @@ const SETTING_FIELDS = [
     ['institution.email', 'Email', 'email'],
     ['institution.website', 'Website', 'url'],
     ['institution.logo_url', 'Logo URL', 'url'],
+    ['institution.logo_url_light', 'Logo URL for light backgrounds', 'url'],
   ] },
   { group: 'Finance', items: [
     ['finance.currency', 'Currency code', 'text'],

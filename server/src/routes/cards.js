@@ -4,6 +4,8 @@ const crypto = require('crypto');
 const db = require('../config/db');
 const cards = require('../services/cards');
 const qr = require('../services/qr');
+const template = require('../services/cardTemplate');
+const settings = require('../services/settings');
 const { can } = require('../middleware/rbac');
 const { audit } = require('../middleware/audit');
 const { ApiError, asyncHandler, paginate } = require('../utils/http');
@@ -12,6 +14,39 @@ const { resolveStudent } = require('../utils/scope');
 
 const router = express.Router();
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
+
+// Everything the browser needs to draw the same card the PDF prints - never
+// the uid itself, only the QR path generated from it.
+function cardView(card, tpl) {
+  const type = card.holder_type === 'staff' ? 'staff' : 'student';
+  const { uid, ...safe } = card;
+  return {
+    ...safe,
+    qr: tpl.show_qr ? qr.svgPath(cards.payloadFor(uid)) : null,
+    front: template.linesFor(card, tpl.front_fields[type]),
+    back: template.linesFor(card, tpl.back_fields[type]),
+    editable: template.FIELDS[type]
+      .filter((f) => f.editable)
+      .map((f) => ({ ...f, value: template.valueFor(card, f.key), raw: rawValue(card, f) })),
+  };
+}
+
+// The value as it sits in the database, for the edit form (the display value
+// is formatted for reading and would not round-trip).
+function rawValue(card, field) {
+  if (field.table === 'users') return card[field.column] ?? '';
+  if (field.table === 'students') {
+    const map = { address_current: card.address_current, dob: card.dob };
+    const v = field.column in map ? map[field.column] : card[field.column];
+    return field.type === 'date' && v ? String(v).slice(0, 10) : (v ?? '');
+  }
+  if (field.table === 'staff') {
+    const map = { dob: card.staff_dob, address: card.staff_address, join_date: card.join_date };
+    const v = field.column in map ? map[field.column] : card[field.column];
+    return field.type === 'date' && v ? String(v).slice(0, 10) : (v ?? '');
+  }
+  return '';
+}
 
 // A student (or a guardian, for the child they are viewing) sees their own
 // card and can print it themselves. No card permission is involved: the scope
@@ -24,9 +59,10 @@ router.get('/mine', asyncHandler(async (req, res) => {
     [student.id],
   );
   if (!card) return res.json({ card: null });
-  const { uid, ...safe } = card;
-  const payload = cards.payloadFor(uid);
-  return res.json({ card: { ...safe, qr: qr.svgPath(payload) } });
+  const tpl = await template.load(settings);
+  const full = await cards.getById(card.id);
+  const view = cardView(full, tpl);
+  return res.json({ card: { ...view, editable: undefined }, template: tpl });
 }));
 
 // --- Student ID cards ------------------------------------------------------
@@ -210,7 +246,7 @@ router.patch('/:id', can('idcards.manage'), asyncHandler(async (req, res) => {
     await audit(req, 'idcard.nfc', 'id_card', card.id, {});
   }
   const updated = await cards.getById(card.id);
-  res.json({ ok: true, card: { ...updated, uid: undefined, qr: qr.svgPath(cards.payloadFor(updated.uid)) } });
+  res.json({ ok: true, card: cardView(updated, await template.load(settings)) });
 }));
 
 // History for one student: every card ever issued to them.
@@ -227,8 +263,114 @@ router.get('/student/:id', can('idcards.view'), asyncHandler(async (req, res) =>
 router.get('/:id/preview', can('idcards.view'), asyncHandler(async (req, res) => {
   const card = await cards.getById(req.params.id);
   if (!card) throw ApiError.notFound('Card not found');
-  const { uid, ...safe } = card;
-  res.json({ ...safe, qr: qr.svgPath(cards.payloadFor(uid)) });
+  const tpl = await template.load(settings);
+  res.json({ ...cardView(card, tpl), template: tpl });
+}));
+
+// --- Card template ---------------------------------------------------------
+
+// What can go on a card, and what this college has chosen. The editor, the
+// preview and the PDF all read this, so none of them can drift.
+router.get('/template', can('idcards.view'), asyncHandler(async (req, res) => {
+  res.json({
+    fields: template.FIELDS,
+    defaults: template.DEFAULTS,
+    template: await template.load(settings),
+  });
+}));
+
+router.put('/template', can('idcards.manage'), asyncHandler(async (req, res) => {
+  const body = req.body || {};
+  const known = (type) => new Set(template.FIELDS[type].map((f) => f.key));
+
+  const keys = (value, type, where) => {
+    if (!Array.isArray(value)) return undefined;
+    const allowed = known(type);
+    // Unknown keys are dropped rather than rejected: a field removed from the
+    // catalogue later should not make a saved template unsaveable. But a list
+    // that was asking for something and ends up empty would silently print a
+    // card with no details on it, so that is refused instead.
+    const kept = [...new Set(value.filter((k) => allowed.has(k)))].slice(0, 8);
+    if (value.length && !kept.length) {
+      throw ApiError.unprocessable(`None of those ${where} fields exist for a ${type} card`);
+    }
+    return kept;
+  };
+
+  const updates = {};
+  if (body.two_sided !== undefined) updates['idcard.two_sided'] = !!body.two_sided;
+  if (body.show_photo !== undefined) updates['idcard.show_photo'] = !!body.show_photo;
+  if (body.show_qr !== undefined) updates['idcard.show_qr'] = !!body.show_qr;
+  if (body.accent !== undefined) {
+    const accent = V.str(body.accent, { field: 'Accent colour', max: 9 });
+    if (accent && !/^#[0-9a-f]{6}$/i.test(accent)) throw ApiError.unprocessable('Accent colour must look like #0B58E0');
+    updates['idcard.accent'] = accent || template.DEFAULTS.accent;
+  }
+  if (body.signatory !== undefined) updates['idcard.signatory'] = V.str(body.signatory, { field: 'Signatory', max: 60 }) || '';
+  if (body.back_note !== undefined) updates['idcard.back_note'] = V.str(body.back_note, { field: 'Back note', max: 400 }) || '';
+
+  for (const type of ['student', 'staff']) {
+    const front = keys(body.front_fields && body.front_fields[type], type, 'front');
+    const back = keys(body.back_fields && body.back_fields[type], type, 'back');
+    if (front) updates[`idcard.front_fields_${type}`] = front;
+    if (back) updates[`idcard.back_fields_${type}`] = back;
+  }
+
+  if (!Object.keys(updates).length) throw ApiError.badRequest('Nothing to save');
+  for (const [key, value] of Object.entries(updates)) {
+    await settings.set(key, value);
+  }
+  await audit(req, 'idcard.template', 'settings', null, { keys: Object.keys(updates) });
+  res.json({ ok: true, template: await template.load(settings) });
+}));
+
+// The details printed on one person's card. Editing here writes to the
+// student or staff record itself, so the card and the record never disagree.
+router.put('/:id/details', can('idcards.manage'), asyncHandler(async (req, res) => {
+  const card = await cards.getById(req.params.id);
+  if (!card) throw ApiError.notFound('Card not found');
+  const type = card.holder_type === 'staff' ? 'staff' : 'student';
+  const editable = template.FIELDS[type].filter((f) => f.editable);
+
+  const byTable = { users: {}, students: {}, staff: {} };
+  for (const field of editable) {
+    if (req.body[field.key] === undefined) continue;
+    const raw = req.body[field.key];
+    let value;
+    if (field.type === 'date') value = raw ? V.date(raw, { field: field.label }) : null;
+    else if (field.key === 'email') value = V.email(raw, { field: field.label });
+    else value = V.str(raw, { field: field.label, max: 255 });
+    byTable[field.table][field.column] = value === undefined ? null : value;
+  }
+
+  const ids = {
+    users: card.holder_type === 'staff' ? null : null,
+    students: card.student_id,
+    staff: card.staff_id,
+  };
+  // The user row is reached through whichever record this card belongs to.
+  const owner = await db.one(
+    card.holder_type === 'staff'
+      ? 'SELECT user_id FROM staff WHERE id = ?'
+      : 'SELECT user_id FROM students WHERE id = ?',
+    [card.holder_type === 'staff' ? card.staff_id : card.student_id],
+  );
+  ids.users = owner ? owner.user_id : null;
+
+  const changed = [];
+  for (const [table, columns] of Object.entries(byTable)) {
+    const entries = Object.entries(columns);
+    if (!entries.length || !ids[table]) continue;
+    const sql = `UPDATE ${table} SET ${entries.map(([c]) => `\`${c}\` = ?`).join(', ')} WHERE id = ?`;
+    await db.exec(sql, [...entries.map(([, v]) => v), ids[table]]);
+    changed.push(...entries.map(([c]) => `${table}.${c}`));
+  }
+  if (!changed.length) throw ApiError.badRequest('Nothing to update');
+
+  await audit(req, 'idcard.details', 'id_card', card.id, { fields: changed });
+  const updated = await cards.getById(card.id);
+  const tpl = await template.load(settings);
+  res.json({ ok: true, card: cardView(updated, tpl) });
 }));
 
 // --- Check-in devices ------------------------------------------------------

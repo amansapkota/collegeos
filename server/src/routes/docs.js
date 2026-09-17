@@ -10,6 +10,8 @@ const { loadAccess } = require('../middleware/auth');
 const { ApiError, asyncHandler } = require('../utils/http');
 const { resolveStudent } = require('../utils/scope');
 const cards = require('../services/cards');
+const template = require('../services/cardTemplate');
+const settings = require('../services/settings');
 
 const router = express.Router();
 
@@ -119,7 +121,7 @@ router.get('/idcard/:id.pdf', asyncHandler(async (req, res) => {
   if (isOwnerRole(req)) await resolveStudent(req, card.student_id);
   else if (!has(req, 'idcards.view')) throw ApiError.forbidden();
   card.payload = cards.payloadFor(card.uid);
-  await pdf.idCard(res, card);
+  await pdf.idCard(res, card, await template.load(settings));
 }));
 
 // A printable sheet of many cards, for issuing a whole section at once.
@@ -139,7 +141,7 @@ router.get('/idcards.pdf', asyncHandler(async (req, res) => {
   );
   if (!rows.length) throw ApiError.notFound('No issued cards match that selection');
   for (const r of rows) r.payload = cards.payloadFor(r.uid);
-  await pdf.idCardSheet(res, rows);
+  await pdf.idCardSheet(res, rows, await template.load(settings));
 }));
 
 module.exports = router;

@@ -87,6 +87,9 @@ app.get('/api/branding', asyncHandler(async (req, res) => {
     name: out.name || env.institution.name,
     shortName: out.short_name || env.institution.shortName,
     logoUrl: out.logo_url || env.institution.logoUrl,
+    // A second variant for light backgrounds; a white-on-dark logo disappears
+    // on the light theme, so the app falls back to the name lockup without it.
+    logoLightUrl: out.logo_url_light || null,
     website: out.website || null,
     address: out.address || null,
     phone: out.phone || null,

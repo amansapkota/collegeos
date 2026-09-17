@@ -274,6 +274,8 @@ async function seedSettings() {
     'institution.email': { group: 'institution', value: 'mail@astracloud.host' },
     'institution.website': { group: 'institution', value: 'https://astracloud.com.np' },
     'institution.logo_url': { group: 'institution', value: 'https://drive.astracloud.host/astracloud-logo-ondark.png' },
+    // Used on light backgrounds; the default logo is white-on-dark.
+    'institution.logo_url_light': { group: 'institution', value: '' },
     'finance.currency': { group: 'finance', value: 'NPR' },
     'finance.invoice_prefix': { group: 'finance', value: 'INV' },
     'finance.receipt_prefix': { group: 'finance', value: 'RCP' },

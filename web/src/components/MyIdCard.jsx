@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useWard } from '../context/WardContext';
 import { useFetch } from '../lib/hooks';
 import Qr from './Qr';
+import IdCardArt from './IdCardArt';
 import { Card, Badge, Spinner } from './ui';
 import { fmtDate, fmtDateTime } from '../lib/format';
 
@@ -14,7 +15,7 @@ import {
 // works at a check-in point exactly like the printed card does, which matters
 // on the day someone leaves the plastic one at home.
 export default function MyIdCard() {
-  const { user, hasRole } = useAuth();
+  const { user, hasRole, branding } = useAuth();
   const { wardQuery, wardId } = useWard();
   const relevant = hasRole('student') || hasRole('guardian');
   const { data, loading } = useFetch(relevant ? '/cards/mine' : null, wardQuery, [wardId]);
@@ -51,18 +52,20 @@ export default function MyIdCard() {
           </a>
         )}
       >
-        <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-start">
-          <button
-            type="button"
-            onClick={() => setBig(true)}
-            className="group relative shrink-0 rounded-2xl border border-ink-200 p-2.5 transition hover:-translate-y-0.5 hover:shadow-card dark:border-white/10"
-            title="Show the code full screen"
-          >
-            <Qr code={c.qr} size={148} />
-            <span className="absolute bottom-3 right-3 grid h-7 w-7 place-items-center rounded-lg bg-ink-900/80 text-white opacity-0 transition group-hover:opacity-100">
-              <Maximize2 className="h-3.5 w-3.5" />
-            </span>
-          </button>
+        <div className="flex flex-col items-center gap-5 lg:flex-row lg:items-start">
+          <div className="shrink-0">
+            <IdCardArt card={c} template={data.template} branding={branding} width={330} side="front" />
+            {c.qr && (
+              <button
+                type="button"
+                onClick={() => setBig(true)}
+                className="btn-secondary btn-sm mt-3 w-full"
+                title="Show the code full screen"
+              >
+                <Maximize2 /> Show the code to a scanner
+              </button>
+            )}
+          </div>
 
           <div className="min-w-0 flex-1 text-center sm:text-left">
             <p className="font-semibold text-ink-900 dark:text-white">{user.fullName}</p>

@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import api from '../lib/api';
 import { useFetch } from '../lib/hooks';
-import Qr from '../components/Qr';
+import { useAuth } from '../context/AuthContext';
+import IdCardArt from '../components/IdCardArt';
+import IdCardDesigner from '../components/IdCardDesigner';
 import {
   PageHeader, Card, Stat, Table, Badge, Modal, Field, Input, Select, Pagination,
   SearchInput, Loading, ErrorState, EmptyState, Spinner, useToast, ConfirmButton,
@@ -10,7 +12,72 @@ import { fmtDate, fmtDateTime, initials } from '../lib/format';
 
 import {
   IdCard, Printer, RefreshCw, Nfc, ScanLine, CircleCheck, TriangleAlert, Users, UserCog,
+  Palette, PencilLine, Spline,
 } from 'lucide-react';
+
+// Editing what is printed on one person's card. These write to the student or
+// staff record, so correcting a blood group here corrects it everywhere -
+// there is no card-only copy of the truth to go stale.
+function EditDetails({ card, onClose, onSaved }) {
+  const toast = useToast();
+  const [values, setValues] = useState({});
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!card) return;
+    const next = {};
+    for (const f of card.editable || []) next[f.key] = f.raw ?? '';
+    setValues(next);
+  }, [card]);
+
+  if (!card) return null;
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      const res = await api.put(`/cards/${card.id}/details`, values);
+      toast.success('Details updated');
+      onSaved(res.card);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      size="lg"
+      title={`Edit card details · ${card.full_name}`}
+      footer={(
+        <>
+          <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn-primary" onClick={save} disabled={busy}>
+            {busy && <Spinner className="h-4 w-4" />} Save details
+          </button>
+        </>
+      )}
+    >
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {(card.editable || []).map((f) => (
+          <Field key={f.key} label={f.label} className={f.key === 'address' ? 'sm:col-span-2' : ''}>
+            <Input
+              type={f.type === 'date' ? 'date' : 'text'}
+              value={values[f.key] ?? ''}
+              onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+            />
+          </Field>
+        ))}
+      </div>
+      <p className="mt-4 text-xs text-ink-500">
+        These are the {card.holder_type === 'staff' ? 'staff' : 'student'} record&apos;s own fields. Anything left empty is
+        simply left off the card. The photo is changed from the person&apos;s profile.
+      </p>
+    </Modal>
+  );
+}
 
 const CARD_TONE = { active: 'green', lost: 'amber', revoked: 'red', replaced: 'gray' };
 
@@ -19,6 +86,7 @@ const CARD_TONE = { active: 'green', lost: 'amber', revoked: 'red', replaced: 'g
 // an afterthought.
 export default function IdCards() {
   const toast = useToast();
+  const { branding } = useAuth();
   const [page, setPage] = useState(1);
   const [q, setQ] = useState('');
   const [state, setState] = useState('');
@@ -29,6 +97,8 @@ export default function IdCards() {
   const [preview, setPreview] = useState(null);
   const [nfcFor, setNfcFor] = useState(null);
   const [nfcValue, setNfcValue] = useState('');
+  const [designing, setDesigning] = useState(false);
+  const [editing, setEditing] = useState(null);
 
   const staffMode = who === 'staff';
   const list = useFetch(staffMode ? '/cards/staff' : '/cards', {
@@ -121,6 +191,9 @@ export default function IdCards() {
                 </a>
               </>
             )}
+            <button type="button" className="btn-secondary btn-sm" onClick={() => setDesigning(true)}>
+              <Palette /> Card design
+            </button>
             <button type="button" className="btn-primary btn-sm" disabled={busy || !selected.length} onClick={() => issue(selected)}>
               {busy ? <Spinner className="h-4 w-4" /> : <IdCard />}
               Issue {selected.length ? `(${selected.length})` : ''}
@@ -266,6 +339,11 @@ export default function IdCards() {
                         </a>
                       )}
                       {r.card_id && (
+                        <button type="button" className="btn-secondary btn-sm" title="View and edit this card" onClick={() => openPreview(r.card_id)}>
+                          <Spline />
+                        </button>
+                      )}
+                      {r.card_id && (
                         <button type="button" className="btn-secondary btn-sm" title="Link an NFC card" onClick={() => { setNfcFor(r); setNfcValue(r.nfc_uid || ''); }}>
                           <Nfc />
                         </button>
@@ -292,31 +370,67 @@ export default function IdCards() {
         )}
       </Card>
 
-      <Modal open={!!preview} onClose={() => setPreview(null)} title="Card preview" size="sm">
+      <Modal
+        open={!!preview}
+        onClose={() => setPreview(null)}
+        size="xl"
+        title={preview && !preview.loading ? `Card · ${preview.full_name}` : 'Card'}
+        footer={preview && !preview.loading ? (
+          <>
+            <button type="button" className="btn-secondary" onClick={() => { setEditing(preview); }}>
+              <PencilLine /> Edit details
+            </button>
+            <a className="btn-primary" href={`/api/files/doc/idcard/${preview.id}.pdf`} target="_blank" rel="noreferrer">
+              <Printer /> Print this card
+            </a>
+          </>
+        ) : null}
+      >
         {preview && preview.loading && <Loading rows={3} />}
         {preview && !preview.loading && (
-          <div className="text-center">
-            <div className="mx-auto w-fit rounded-2xl border border-ink-200 p-3 dark:border-white/10">
-              <Qr code={preview.qr} size={190} />
+          <div>
+            <IdCardArt card={preview} template={preview.template} branding={branding} width={360} />
+
+            <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="rounded-xl bg-ink-50 px-3.5 py-3 dark:bg-white/[0.04]">
+                <p className="text-[11px] uppercase tracking-wider text-ink-400">Serial</p>
+                <p className="mt-0.5 font-mono text-sm">{preview.serial}</p>
+              </div>
+              <div className="rounded-xl bg-ink-50 px-3.5 py-3 dark:bg-white/[0.04]">
+                <p className="text-[11px] uppercase tracking-wider text-ink-400">Status</p>
+                <p className="mt-1"><Badge tone={CARD_TONE[preview.status] || 'gray'} dot>{preview.status}</Badge></p>
+              </div>
+              <div className="rounded-xl bg-ink-50 px-3.5 py-3 dark:bg-white/[0.04]">
+                <p className="text-[11px] uppercase tracking-wider text-ink-400">Sides</p>
+                <p className="mt-0.5 text-sm">{preview.template && preview.template.two_sided ? 'Front and back' : 'Front only'}</p>
+              </div>
             </div>
-            <p className="mt-3 font-semibold text-ink-900 dark:text-white">{preview.full_name}</p>
-            <p className="text-xs text-ink-500">{preview.admission_no} · {preview.program_name || '—'}</p>
-            <p className="mt-2 font-mono text-xs text-ink-500">{preview.serial}</p>
-            <p className="mt-1 text-xs text-ink-500">
-              {preview.valid_until ? `Valid until ${fmtDate(preview.valid_until)}` : 'Valid while enrolled'}
-            </p>
-            <div className="mt-4 flex justify-center gap-2">
-              <a className="btn-primary btn-sm" href={`/api/files/doc/idcard/${preview.id}.pdf`} target="_blank" rel="noreferrer">
-                <Printer /> Print card
-              </a>
-            </div>
-            <p className="mt-4 flex items-start gap-2 rounded-xl bg-ink-50 px-3 py-2 text-left text-[11px] leading-relaxed text-ink-500 dark:bg-white/[0.04]">
+
+            <p className="mt-4 flex items-start gap-2 rounded-xl bg-ink-50 px-3 py-2 text-[11px] leading-relaxed text-ink-500 dark:bg-white/[0.04]">
               <ScanLine className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              This code only marks attendance through a registered device or a teacher&apos;s scan, and only for a class timetabled at that moment.
+              The code marks attendance only through a registered device or a teacher&apos;s scan, and only for a class
+              timetabled at that moment.
             </p>
           </div>
         )}
       </Modal>
+
+      <IdCardDesigner
+        open={designing}
+        holderType={who}
+        onClose={() => setDesigning(false)}
+        onSaved={() => { if (preview && preview.id) openPreview(preview.id); }}
+      />
+
+      <EditDetails
+        card={editing}
+        onClose={() => setEditing(null)}
+        onSaved={(card) => {
+          setEditing(null);
+          setPreview((p) => (p && p.id === card.id ? { ...card, template: p.template } : p));
+          list.refetch();
+        }}
+      />
 
       <Modal
         open={!!nfcFor}

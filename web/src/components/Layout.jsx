@@ -32,18 +32,33 @@ function Avatar({ user, size = 'h-8 w-8', text = 'text-[11px]' }) {
   );
 }
 
-function Logo({ branding, compact = false }) {
+// Most college logos are drawn for one background. Ours is white-on-dark, so
+// dropping it onto a white sidebar makes it vanish - which is exactly what
+// happened. A light variant is used when the college has supplied one; with no
+// light variant, the name lockup is shown instead of an invisible image.
+function Logo({ branding, compact = false, theme = 'dark' }) {
   const [broken, setBroken] = useState(false);
   const name = (branding && branding.name) || 'Astra College';
+  const light = theme === 'light';
+  const src = light
+    ? (branding && (branding.logoLightUrl || null))
+    : (branding && (branding.logoUrl || null));
+
   const mark = (
     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-800 text-sm font-bold text-white">
       {initials(name)}
     </span>
   );
   if (compact) return mark;
-  if (branding && branding.logoUrl && !broken) {
+
+  if (src && !broken) {
     return (
-      <img src={branding.logoUrl} alt={name} onError={() => setBroken(true)} className="h-8 w-auto max-w-[160px] object-contain object-left" />
+      <img
+        src={src}
+        alt={name}
+        onError={() => setBroken(true)}
+        className="h-8 w-auto max-w-[160px] object-contain object-left"
+      />
     );
   }
   return (
@@ -139,9 +154,8 @@ function NotificationBell() {
   );
 }
 
-function UserMenu() {
+function UserMenu({ theme, setTheme }) {
   const { user, signOut, roles } = useAuth();
-  const [theme, setTheme] = useTheme();
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useClickOutside(ref, () => setOpen(false), open);
@@ -277,7 +291,7 @@ function CommandPalette({ open, onClose }) {
   );
 }
 
-function Sidebar({ open, onClose, collapsed, onToggleCollapsed }) {
+function Sidebar({ open, onClose, collapsed, theme }) {
   const access = useAuth();
   const { branding } = access;
   const groups = useMemo(() => visibleNav(access), [access]);
@@ -307,7 +321,7 @@ function Sidebar({ open, onClose, collapsed, onToggleCollapsed }) {
 
         <div className={`relative flex h-16 shrink-0 items-center gap-2 ${collapsed ? 'justify-center px-2' : 'justify-between px-5'}`}>
           <Link to="/dashboard" className={collapsed ? 'grid place-items-center' : ''} title="Dashboard">
-            <Logo branding={branding} compact={collapsed} />
+            <Logo branding={branding} compact={collapsed} theme={theme} />
           </Link>
           <button
             type="button"
@@ -379,22 +393,11 @@ function Sidebar({ open, onClose, collapsed, onToggleCollapsed }) {
           ))}
         </nav>
 
-        <div className="relative shrink-0 border-t border-ink-200 dark:border-white/[0.06]">
-          <button
-            type="button"
-            onClick={onToggleCollapsed}
-            className={`hidden w-full items-center gap-2.5 px-5 py-3 text-[12px] text-ink-500 transition hover:bg-ink-100 hover:text-ink-800 dark:text-white/45 dark:hover:bg-white/[0.06] dark:hover:text-white lg:flex ${
-              collapsed ? 'justify-center px-2' : ''
-            }`}
-            title={collapsed ? 'Expand the menu' : 'Minimise the menu'}
-            aria-label={collapsed ? 'Expand the menu' : 'Minimise the menu'}
-          >
-            {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <><PanelLeftClose className="h-4 w-4" /> Minimise menu</>}
-          </button>
-          {!collapsed && (
-            <p className="px-5 pb-3 text-[11px] text-ink-400 dark:text-white/35">Astra College OS · by Astra Cloud</p>
-          )}
-        </div>
+        {!collapsed && (
+          <div className="relative shrink-0 border-t border-ink-200 px-5 py-3.5 text-[11px] text-ink-400 dark:border-white/[0.06] dark:text-white/35">
+            Astra College OS · by Astra Cloud
+          </div>
+        )}
       </aside>
     </>
   );
@@ -402,6 +405,10 @@ function Sidebar({ open, onClose, collapsed, onToggleCollapsed }) {
 
 export default function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // One copy of the theme for the whole shell: useLocalState does not sync
+  // between components, so the sidebar would otherwise keep the old colours
+  // until a reload.
+  const [theme, setTheme] = useTheme();
   // Remembered per browser: someone who works in the narrow rail wants it
   // narrow the next morning too.
   const [collapsed, setCollapsed] = useLocalState('aco.sidebar_collapsed', false);
@@ -430,12 +437,22 @@ export default function Layout() {
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         collapsed={collapsed}
-        onToggleCollapsed={() => setCollapsed(!collapsed)}
+        theme={theme}
       />
 
       <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-ink-200/70 bg-white/75 px-3 backdrop-blur-xl dark:border-white/[0.06] dark:bg-ink-950/70 sm:px-6">
         <button type="button" className="btn-icon lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open menu">
           <Menu />
+        </button>
+        <button
+          type="button"
+          className="btn-icon hidden lg:inline-flex"
+          onClick={() => setCollapsed(!collapsed)}
+          title={collapsed ? 'Show the full menu' : 'Minimise the menu'}
+          aria-label={collapsed ? 'Show the full menu' : 'Minimise the menu'}
+          aria-expanded={!collapsed}
+        >
+          {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
         </button>
 
         <button
@@ -455,7 +472,7 @@ export default function Layout() {
         <WardSwitcher />
         <NotificationBell />
         <div className="mx-1 hidden h-6 w-px bg-ink-200 dark:bg-white/10 sm:block" />
-        <UserMenu />
+        <UserMenu theme={theme} setTheme={setTheme} />
       </header>
 
       <main className="brand-wash min-h-[calc(100vh-4rem)]">
