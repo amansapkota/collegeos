@@ -118,6 +118,43 @@
   }
   .dark .skeleton::after { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05), transparent); }
 
+
+  /* AI surfaces ------------------------------------------------------------
+     A gradient in this product means "this is AI", and nothing else does.
+     Everything AI-driven borrows these three classes so the signal stays
+     consistent wherever it appears. */
+  .ai-surface {
+    background-image: linear-gradient(115deg, theme('colors.ai.600'), theme('colors.ai.500') 40%, theme('colors.cyanstar.500'));
+    background-size: 200% auto;
+    @apply text-white;
+  }
+  .ai-surface-animated { @apply ai-surface animate-ai-sheen; }
+  .ai-chip {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset;
+    @apply bg-ai-500/10 text-ai-700 ring-ai-500/25;
+  }
+  .dark .ai-chip { @apply bg-ai-500/15 text-ai-400 ring-ai-400/25; }
+  .ai-ring { @apply ring-2 ring-ai-500/40; }
+
+  /* Motion ------------------------------------------------------------------
+     Lists stagger their own children so a screen assembles instead of
+     appearing all at once. */
+  .stagger > * { animation: slide-up .4s cubic-bezier(.2,.8,.2,1) both; }
+  .stagger > *:nth-child(1) { animation-delay: 20ms; }
+  .stagger > *:nth-child(2) { animation-delay: 60ms; }
+  .stagger > *:nth-child(3) { animation-delay: 100ms; }
+  .stagger > *:nth-child(4) { animation-delay: 140ms; }
+  .stagger > *:nth-child(5) { animation-delay: 180ms; }
+  .stagger > *:nth-child(6) { animation-delay: 220ms; }
+  .stagger > *:nth-child(n+7) { animation-delay: 260ms; }
+
+  .lift { @apply transition-[transform,box-shadow,border-color] duration-300; }
+  .lift:hover { @apply -translate-y-0.5 shadow-card; }
+
+  .press { @apply transition-transform duration-150 active:scale-[0.97]; }
+
+  .tabular { font-variant-numeric: tabular-nums; }
+
   .brand-wash {
     background:
       radial-gradient(60rem 22rem at 0% 0%, rgba(11, 88, 224, 0.10), transparent 60%),
@@ -128,6 +165,20 @@
 @layer utilities {
   .text-balance { text-wrap: balance; }
   .animate-page { animation: page-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  /* Painting hints, set only where an element really does animate. */
+  .will-move { will-change: transform, opacity; }
+}
+
+/* Anyone who has asked their system to stop animations gets a still page:
+   every transition and keyframe collapses, nothing is left mid-fade. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .stagger > * { animation-delay: 0ms !important; }
 }
 
 @keyframes page-in {
@@ -136,6 +187,11 @@
 }
 @keyframes shimmer {
   100% { transform: translateX(100%); }
+}
+/* The line that sweeps the camera viewfinder while it looks for a code. */
+@keyframes scanline {
+  0%, 100% { transform: translateY(0); opacity: .9; }
+  50% { transform: translateY(9.5rem); opacity: .4; }
 }
 
 /* Login brand panel: two slow-drifting light sources behind the copy. */

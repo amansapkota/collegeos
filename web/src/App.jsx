@@ -40,6 +40,9 @@ import {
 import AttendanceAlerts from './pages/AttendanceAlerts';
 import Integrations from './pages/Integrations';
 import DemoRequests from './pages/DemoRequests';
+import IdCards from './pages/IdCards';
+import CheckinDevices from './pages/CheckinDevices';
+import Kiosk from './pages/Kiosk';
 
 function RequireAuth({ children }) {
   const { user, loading } = useAuth();
@@ -139,6 +142,9 @@ export default function App() {
     <Routes>
       <Route path="/login" element={user ? <Navigate to="/dashboard" replace /> : <Login />} />
       <Route path="/reset-password" element={<ResetPassword />} />
+      {/* A door check-in point: no user signs in here, the device carries its
+          own token, so this route sits outside the authenticated layout. */}
+      <Route path="/kiosk" element={<Kiosk />} />
 
       <Route element={<RequireAuth><Layout /></RequireAuth>}>
         {/* "/" itself is the public landing page served by the server; inside the app it just forwards. */}
@@ -207,6 +213,8 @@ export default function App() {
         <Route path="settings" element={<Guard perm={['settings.view']}><Settings /></Guard>} />
         <Route path="settings/integrations" element={<Guard perm={['settings.view']}><Integrations /></Guard>} />
         <Route path="settings/demo-requests" element={<Guard role={['super_admin']}><DemoRequests /></Guard>} />
+        <Route path="id-cards" element={<Guard perm={['idcards.view']}><IdCards /></Guard>} />
+        <Route path="settings/check-in" element={<Guard perm={['devices.view']}><CheckinDevices /></Guard>} />
         <Route path="audit" element={<Guard perm={['audit.view']}><Audit /></Guard>} />
 
         <Route path="*" element={<NotFound />} />

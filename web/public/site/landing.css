@@ -127,12 +127,13 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .hero h1 { margin-top: 22px; font-size: clamp(2.5rem, 5.4vw, 4.25rem); font-weight: 700; letter-spacing: -0.035em; line-height: 1.04; }
 .nowrap { white-space: nowrap; }
 .grad-text {
-  background: linear-gradient(100deg, #7cc8ff 0%, #5ecbe8 35%, #9d8cff 70%, #7cc8ff 100%);
-  background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent;
-  animation: shine 6s linear infinite; display: inline-block; transition: opacity .35s, transform .35s var(--ease);
+  /* Solid, not a gradient: in this product a gradient means "AI", so the
+     headline must not borrow that signal. */
+  color: var(--cyan);
+  display: inline-block;
+  transition: opacity .35s, transform .35s var(--ease);
 }
 .grad-text.swap { opacity: 0; transform: translateY(12px); }
-@keyframes shine { to { background-position: 200% center; } }
 .lead { margin-top: 22px; font-size: 18px; color: var(--muted); max-width: 540px; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
 .hero-points { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 28px; color: var(--muted); font-size: 14px; }

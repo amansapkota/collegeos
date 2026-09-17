@@ -6,6 +6,7 @@ import {
 } from '../components/ui';
 import { initials } from '../lib/format';
 import { PushToggle } from './Integrations';
+import MyIdCard from '../components/MyIdCard';
 
 export default function Account() {
   const { user, refreshUser, roles } = useAuth();
@@ -60,6 +61,8 @@ export default function Account() {
   return (
     <>
       <PageHeader title="My account" subtitle="Your profile and sign-in details." />
+
+      <MyIdCard />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card title="Profile">

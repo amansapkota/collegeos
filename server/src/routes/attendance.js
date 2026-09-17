@@ -10,6 +10,7 @@ const { V } = require('../utils/validate');
 const { assertCanTeach, resolveStudent } = require('../utils/scope');
 const sms = require('../services/sms');
 const settings = require('../services/settings');
+const checkin = require('../services/checkin');
 
 const router = express.Router();
 const STATUSES = ['present', 'absent', 'late', 'excused'];
@@ -316,6 +317,24 @@ router.post('/staff', can('attendance.manage'), asyncHandler(async (req, res) =>
 
   await audit(req, 'staff_attendance.save', 'date', date, { count: records.length });
   res.json({ ok: true, saved: records.length });
+}));
+
+// A teacher scanning cards with their own phone: same engine as the door
+// kiosk, but authorised by their session and aimed at the class they opened.
+router.post('/scan', can('attendance.manage'), asyncHandler(async (req, res) => {
+  const offeringId = V.int(req.body.offering_id, { field: 'Class', required: true });
+  const code = String(req.body.code || '').slice(0, 200);
+  if (!code) throw ApiError.badRequest('No card was read');
+  await assertCanTeach(req, offeringId);
+
+  const out = await checkin.tap({
+    code,
+    offeringId,
+    scannedBy: req.user.id,
+    source: 'teacher',
+    ip: req.ip,
+  });
+  res.json(out);
 }));
 
 module.exports = router;

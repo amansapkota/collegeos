@@ -46,6 +46,8 @@ const MODULES = {
   internships: ['view', 'manage'],
   reports: ['view'],
   settings: ['view', 'manage'],
+  idcards: ['view', 'manage'],
+  devices: ['view', 'manage'],
   audit: ['view'],
   ai: ['use'],
 };
@@ -78,6 +80,7 @@ const ROLE_PERMS = {
     'library.view', 'notices.*', 'messages.*', 'calendar.*',
     'complaints.*', 'documents.*', 'internships.*', 'reports.view',
     'settings.view', 'audit.view', 'ai.use',
+    'idcards.*', 'devices.*',
   ],
   hod: [
     'dashboard.view', 'students.view', 'staff.view',
@@ -279,6 +282,10 @@ async function seedSettings() {
     'library.max_books': { group: 'library', value: 3 },
     'library.fine_per_day': { group: 'library', value: 5 },
     'attendance.min_percent': { group: 'attendance', value: 75 },
+    // Card check-in windows, in minutes around a timetabled class.
+    'attendance.checkin_early_minutes': { group: 'attendance', value: 15 },
+    'attendance.checkin_late_minutes': { group: 'attendance', value: 10 },
+    'attendance.checkin_after_minutes': { group: 'attendance', value: 15 },
     'academics.pass_percent': { group: 'academics', value: 40 },
   };
   for (const [key, cfg] of Object.entries(defaults)) {

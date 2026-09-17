@@ -3,14 +3,15 @@ import { useSearchParams, Link } from 'react-router-dom';
 import api from '../lib/api';
 import { useFetch } from '../lib/hooks';
 import {
-  PageHeader, Card, Table, Field, Select, Input, Badge, Loading, ErrorState, EmptyState, Spinner, useToast, Stat,
+  PageHeader, Card, Table, Field, Select, Input, Badge, Modal, Loading, ErrorState, EmptyState, Spinner, useToast, Stat,
 } from '../components/ui';
 import { fmtDate, fmtPercent, todayISO, percentTone, initials } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
 import { useWard } from '../context/WardContext';
+import CardScanner from '../components/CardScanner';
 
 import {
-  BarChart3, ClipboardCheck, GraduationCap, Users,
+  BarChart3, ClipboardCheck, GraduationCap, Users, ScanLine, CircleCheck, CircleAlert,
 } from 'lucide-react';
 
 const STATUSES = [
@@ -21,6 +22,75 @@ const STATUSES = [
 ];
 
 // --- Taking the register ---------------------------------------------------
+
+// Scanning cards straight into an open register: the same check-in engine the
+// door devices use, aimed at the class the teacher already has on screen.
+function ScanModal({ open, onClose, offeringId }) {
+  const [busy, setBusy] = useState(false);
+  const [last, setLast] = useState(null);
+  const [marked, setMarked] = useState([]);
+
+  const onCode = async (code) => {
+    setBusy(true);
+    try {
+      const out = await api.post('/attendance/scan', { offering_id: offeringId, code });
+      setLast(out);
+      if (out.ok && out.result !== 'duplicate' && out.student) {
+        setMarked((m) => [{ ...out.student, status: out.result, at: new Date() }, ...m].slice(0, 8));
+      }
+    } catch (err) {
+      setLast({ ok: false, message: err.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Scan student cards"
+      size="md"
+      footer={<button type="button" className="btn-primary" onClick={onClose}>Done ({marked.length} marked)</button>}
+    >
+      <CardScanner onCode={onCode} busy={busy} />
+
+      {last && (
+        <div
+          className={`mt-4 flex items-start gap-3 rounded-xl px-3.5 py-3 text-sm animate-pop-in ${
+            last.ok && last.result !== 'duplicate'
+              ? 'bg-emerald-50 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200'
+              : last.ok
+                ? 'bg-brand-50 text-brand-900 dark:bg-brand-500/10 dark:text-brand-200'
+                : 'bg-red-50 text-red-900 dark:bg-red-500/10 dark:text-red-200'
+          }`}
+          role="status"
+        >
+          {last.ok ? <CircleCheck className="mt-0.5 h-5 w-5 shrink-0" /> : <CircleAlert className="mt-0.5 h-5 w-5 shrink-0" />}
+          <div className="min-w-0">
+            {last.student && <p className="font-semibold">{last.student.name}</p>}
+            <p className="text-xs">{last.message}</p>
+          </div>
+        </div>
+      )}
+
+      {marked.length > 0 && (
+        <ul className="stagger mt-4 space-y-1.5">
+          {marked.map((m, i) => (
+            <li key={`${m.admission_no}-${i}`} className="flex items-center justify-between gap-3 rounded-lg bg-ink-50 px-3 py-2 text-sm dark:bg-white/[0.04]">
+              <span className="truncate">{m.name}</span>
+              <Badge tone={m.status === 'late' ? 'amber' : 'green'}>{m.status}</Badge>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <p className="mt-4 text-xs text-ink-500">
+        Scanned students are saved to this register straight away. Close this and the sheet reloads with them marked.
+      </p>
+    </Modal>
+  );
+}
 
 function Register({ offeringId, date, period, onSaved }) {
   const toast = useToast();
@@ -33,6 +103,7 @@ function Register({ offeringId, date, period, onSaved }) {
   const [marks, setMarks] = useState({});
   const [topic, setTopic] = useState('');
   const [busy, setBusy] = useState(false);
+  const [scanning, setScanning] = useState(false);
 
   // Seed from whatever is already saved for this date; anyone not yet marked
   // defaults to present, which is what a teacher expects to start from.
@@ -110,6 +181,15 @@ function Register({ offeringId, date, period, onSaved }) {
             {s.label}
           </button>
         ))}
+        <button
+          type="button"
+          className="btn-secondary btn-sm"
+          onClick={() => setScanning(true)}
+          disabled={locked}
+          title="Scan student cards into this register"
+        >
+          <ScanLine /> Scan cards
+        </button>
         <div className="flex-1" />
         <span className="flex flex-wrap gap-1.5 text-xs">
           {STATUSES.map((s) => (
@@ -117,6 +197,12 @@ function Register({ offeringId, date, period, onSaved }) {
           ))}
         </span>
       </div>
+
+      <ScanModal
+        open={scanning}
+        onClose={() => { setScanning(false); sheet.refetch(); }}
+        offeringId={offeringId}
+      />
 
       {locked && (
         <div className="border-b border-amber-400/40 bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-100 sm:px-5">

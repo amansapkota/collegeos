@@ -9,6 +9,7 @@ const { requireViewer } = require('./files');
 const { loadAccess } = require('../middleware/auth');
 const { ApiError, asyncHandler } = require('../utils/http');
 const { resolveStudent } = require('../utils/scope');
+const cards = require('../services/cards');
 
 const router = express.Router();
 
@@ -108,6 +109,37 @@ router.get('/payslip/:id.pdf', asyncHandler(async (req, res) => {
   const own = p.user_id === req.user.id && p.status === 'paid';
   if (!own && !has(req, 'payroll.view')) throw ApiError.forbidden('You can only download your own payslips');
   await pdf.payslip(res, p);
+}));
+
+// Student ID card, ready for a card printer. A student (or their guardian) may
+// print their own; staff need the card permission.
+router.get('/idcard/:id.pdf', asyncHandler(async (req, res) => {
+  const card = await cards.getById(req.params.id);
+  if (!card) throw ApiError.notFound('Card not found');
+  if (isOwnerRole(req)) await resolveStudent(req, card.student_id);
+  else if (!has(req, 'idcards.view')) throw ApiError.forbidden();
+  card.payload = cards.payloadFor(card.uid);
+  await pdf.idCard(res, card);
+}));
+
+// A printable sheet of many cards, for issuing a whole section at once.
+router.get('/idcards.pdf', asyncHandler(async (req, res) => {
+  if (!has(req, 'idcards.manage')) throw ApiError.forbidden();
+  const ids = String(req.query.ids || '').split(',').map((n) => Number(n)).filter(Boolean).slice(0, 200);
+  const filters = [];
+  const params = [];
+  if (ids.length) { filters.push(`c.id IN (${ids.map(() => '?').join(',')})`); params.push(...ids); }
+  if (req.query.section_id) { filters.push('s.section_id = ?'); params.push(Number(req.query.section_id)); }
+  if (req.query.program_id) { filters.push('s.program_id = ?'); params.push(Number(req.query.program_id)); }
+  if (!filters.length) throw ApiError.badRequest('Choose the cards to print');
+
+  const rows = await db.query(
+    `${cards.CARD_SELECT} WHERE c.status = 'active' AND ${filters.join(' AND ')}
+      ORDER BY u.full_name LIMIT 200`, params,
+  );
+  if (!rows.length) throw ApiError.notFound('No issued cards match that selection');
+  for (const r of rows) r.payload = cards.payloadFor(r.uid);
+  await pdf.idCardSheet(res, rows);
 }));
 
 module.exports = router;

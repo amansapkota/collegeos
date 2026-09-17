@@ -6,8 +6,12 @@ const path = require('path');
 const fs = require('fs');
 const PDFDocument = require('pdfkit');
 const settings = require('./settings');
+const env = require('../config/env');
+const qr = require('./qr');
 
 const LOGO = path.join(__dirname, '..', '..', 'assets', 'logo-light.png');
+// Knockout version, for the coloured band on an ID card.
+const LOGO_DARK = path.join(__dirname, '..', '..', 'assets', 'logo-ondark.png');
 const BRAND = '#0B58E0';
 const NAVY = '#002267';
 const INK = '#1f2533';
@@ -373,4 +377,166 @@ async function payslip(res, p) {
   doc.end();
 }
 
-module.exports = { invoice, receipt, transcript, payslip, amountInWords };
+// --- Student ID cards -------------------------------------------------------
+//
+// Cards are drawn at CR80 size (85.6 x 54 mm, the bank-card size every card
+// printer and lanyard holder expects) and laid out 2 x 5 on A4 with cut marks,
+// so a college with no card printer can still print and guillotine a sheet.
+
+const MM = 2.834645669; // points per millimetre
+const CARD_W = 85.6 * MM;
+const CARD_H = 54 * MM;
+
+function cardPhoto(doc, avatarPath, x, y, w, h) {
+  const full = avatarPath ? path.join(env.uploads.dir, avatarPath) : null;
+  if (full && fs.existsSync(full)) {
+    try {
+      doc.save().roundedRect(x, y, w, h, 5).clip();
+      doc.image(full, x, y, { cover: [w, h], align: 'center', valign: 'center' });
+      doc.restore();
+      return;
+    } catch (e) { /* unreadable image: fall through to the placeholder */ }
+  }
+  doc.save().roundedRect(x, y, w, h, 5).fill('#eef2f9');
+  doc.fillColor('#9aa4b8').font('Helvetica').fontSize(7)
+    .text('PHOTO', x, y + h / 2 - 4, { width: w, align: 'center' });
+  doc.restore();
+}
+
+// Draws one card with its top-left corner at (x, y).
+function drawCard(doc, c, b, x, y) {
+  const pad = 10;
+
+  doc.save();
+  doc.roundedRect(x, y, CARD_W, CARD_H, 8).fill('#ffffff');
+
+  // Header band.
+  const bandH = 34;
+  doc.save().roundedRect(x, y, CARD_W, bandH + 8, 8).clip();
+  // Navy, not brand blue: the logo's own blue wordmark has to stay readable.
+  const band = doc.linearGradient(x, y, x + CARD_W, y + bandH);
+  band.stop(0, NAVY).stop(1, '#0a3fa3');
+  doc.rect(x, y, CARD_W, bandH + 8).fill(band);
+  doc.restore();
+
+  const bandLogo = fs.existsSync(LOGO_DARK) ? LOGO_DARK : null;
+  if (bandLogo) {
+    try { doc.image(bandLogo, x + pad, y + 11, { fit: [54, 13] }); } catch (e) { /* skip */ }
+  }
+  doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(8)
+    .text(String(b.name || '').toUpperCase(), x + pad + 60, y + 10,
+      { width: CARD_W - pad * 2 - 60, align: 'right', lineGap: -1, height: 10, ellipsis: true });
+  doc.font('Helvetica').fontSize(5.6).fillColor('#c9dcff')
+    .text('STUDENT IDENTITY CARD', x + pad + 60, y + 21, { width: CARD_W - pad * 2 - 60, align: 'right' });
+
+  // Photo.
+  const photoW = 46;
+  const photoH = 58;
+  const top = y + bandH + 12;
+  cardPhoto(doc, c.avatar_path, x + pad, top, photoW, photoH);
+
+  // QR, right-aligned against the photo's top edge.
+  const qrSize = 46;
+  const qrX = x + CARD_W - pad - qrSize;
+  qr.drawPdf(doc, c.payload, qrX, top, qrSize);
+  doc.font('Helvetica').fontSize(4.6).fillColor(MUTED)
+    .text('SCAN TO CHECK IN', qrX - 8, top + qrSize + 3, { width: qrSize + 16, align: 'center', characterSpacing: 0.3 });
+
+  // Details, between the two.
+  const dx = x + pad + photoW + 10;
+  const dw = qrX - dx - 8;
+  doc.fillColor(INK).font('Helvetica-Bold').fontSize(10)
+    .text(String(c.full_name || ''), dx, top - 1, { width: dw, height: 13, ellipsis: true, lineGap: -2 });
+
+  const rows = [
+    ['Admission no.', c.admission_no],
+    ['Programme', c.program_code || c.program_name],
+    ['Batch / section', [c.batch_name, c.section_name].filter(Boolean).join(' · ')],
+  ].filter(([, v]) => v);
+  let ry = top + 15;
+  for (const [label, value] of rows) {
+    doc.font('Helvetica').fontSize(5.4).fillColor(MUTED)
+      .text(label.toUpperCase(), dx, ry, { width: dw, characterSpacing: 0.4 });
+    doc.font('Helvetica-Bold').fontSize(7.6).fillColor(INK)
+      .text(String(value), dx, ry + 6.6, { width: dw, height: 10, ellipsis: true });
+    ry += 15;
+  }
+
+  // "If found" line fills the space between the details and the footer, and
+  // is the one thing on a card that helps when it is dropped in a corridor.
+  const contact = [b.phone, b.email].filter(Boolean).join('  ·  ');
+  const fy = y + CARD_H - 16;
+  if (contact) {
+    doc.font('Helvetica').fontSize(5.2).fillColor(MUTED)
+      .text(`If found, please return to ${b.name}${b.address ? `, ${b.address}` : ''}`, x + pad, fy - 13,
+        { width: CARD_W - pad * 2, height: 7, ellipsis: true });
+    doc.font('Helvetica-Bold').fontSize(5.2).fillColor(NAVY)
+      .text(contact, x + pad, fy - 6.5, { width: CARD_W - pad * 2, height: 7, ellipsis: true });
+  }
+
+  // Footer strip.
+  doc.rect(x, fy, CARD_W, 16).fill('#f1f5fb');
+  doc.font('Helvetica-Bold').fontSize(6).fillColor(NAVY)
+    .text(c.serial, x + pad, fy + 5.4, { width: CARD_W / 2 });
+  doc.font('Helvetica').fontSize(6).fillColor(MUTED)
+    .text(c.valid_until ? `Valid until ${date(c.valid_until)}` : 'Valid while enrolled',
+      x + CARD_W / 2 - pad, fy + 5.4, { width: CARD_W / 2, align: 'right' });
+
+  doc.roundedRect(x, y, CARD_W, CARD_H, 8).lineWidth(0.5).stroke(LINE);
+  doc.restore();
+}
+
+function cutMarks(doc, x, y) {
+  doc.save().lineWidth(0.3).strokeColor('#b9c2d4');
+  const t = 6;
+  for (const [cx, cy] of [[x, y], [x + CARD_W, y], [x, y + CARD_H], [x + CARD_W, y + CARD_H]]) {
+    doc.moveTo(cx - t, cy).lineTo(cx - 2, cy).stroke();
+    doc.moveTo(cx + 2, cy).lineTo(cx + t, cy).stroke();
+    doc.moveTo(cx, cy - t).lineTo(cx, cy - 2).stroke();
+    doc.moveTo(cx, cy + 2).lineTo(cx, cy + t).stroke();
+  }
+  doc.restore();
+}
+
+// One card, on a page exactly its own size: what a card printer wants.
+async function idCard(res, card) {
+  const b = await brand();
+  const doc = new PDFDocument({
+    size: [CARD_W, CARD_H], margin: 0, bufferPages: true,
+    info: { Title: `ID card ${card.serial}`, Creator: 'Astra College OS' },
+  });
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `inline; filename="id-card-${String(card.admission_no || card.serial).replace(/[^A-Za-z0-9._-]/g, '_')}.pdf"`);
+  res.setHeader('Cache-Control', 'private, no-store');
+  doc.pipe(res);
+  drawCard(doc, card, b, 0, 0);
+  doc.end();
+}
+
+// Many cards on A4 for scissors-and-guillotine printing.
+async function idCardSheet(res, cards) {
+  const b = await brand();
+  const doc = start(res, `id-cards-${new Date().toISOString().slice(0, 10)}.pdf`, 'Student ID cards');
+
+  const cols = 2;
+  const rows = 5;
+  const gapX = 18;
+  const gapY = 12;
+  const totalW = cols * CARD_W + (cols - 1) * gapX;
+  const left = (doc.page.width - totalW) / 2;
+  const top = 36;
+
+  cards.forEach((c, i) => {
+    const slot = i % (cols * rows);
+    if (i > 0 && slot === 0) doc.addPage();
+    const x = left + (slot % cols) * (CARD_W + gapX);
+    const y = top + Math.floor(slot / cols) * (CARD_H + gapY);
+    cutMarks(doc, x, y);
+    drawCard(doc, c, b, x, y);
+  });
+
+  footer(doc, `${cards.length} card(s) · cut along the marks`);
+  doc.end();
+}
+
+module.exports = { invoice, receipt, transcript, payslip, idCard, idCardSheet, amountInWords };

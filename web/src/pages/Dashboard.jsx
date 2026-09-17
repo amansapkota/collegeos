@@ -114,7 +114,7 @@ function StudentDashboard({ data }) {
   const s = data.stats || {};
   return (
     <>
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="stagger mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Courses" value={s.courses} hint={data.term ? data.term.name : null} icon={GraduationCap} />
         <Stat
           label="Attendance"
@@ -194,7 +194,7 @@ function FacultyDashboard({ data }) {
   const s = data.stats || {};
   return (
     <>
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="stagger mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="My classes" value={s.classes} hint={data.term ? data.term.name : null} icon={GraduationCap} />
         <Stat label="Students taught" value={fmtNumber(s.students)} icon={Users} />
         <Stat
@@ -251,7 +251,7 @@ function AdminDashboard({ data }) {
 
   return (
     <>
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-6">
+      <div className="stagger mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-6">
         <Stat label="Students" value={fmtNumber(s.students)} icon={Users} />
         <Stat label="Staff" value={fmtNumber(s.staff)} icon={UserCog} />
         <Stat label="Programmes" value={s.programs} icon={Target} />
@@ -260,7 +260,7 @@ function AdminDashboard({ data }) {
         <Stat label="Library titles" value={fmtNumber(s.books)} icon={Library} />
       </div>
 
-      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="stagger mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Collected this month" value={fmtMoney(f.this_month)} tone="good" icon={CreditCard} />
         <Stat label="Outstanding fees" value={fmtMoney(f.outstanding)} tone={Number(f.outstanding) > 0 ? 'warn' : 'good'} icon={Receipt} />
         <Stat label="Expenses this month" value={fmtMoney(f.expenses_this_month)} icon={TrendingDown} />

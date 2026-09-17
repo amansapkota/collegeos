@@ -14,6 +14,10 @@ export default {
         cyanstar: {
           400: '#5ecbe8', 500: '#35B5DC', 600: '#1d93b8',
         },
+        // Reserved for AI surfaces, so a gradient always means "this is AI".
+        ai: {
+          400: '#a99bff', 500: '#8b7bff', 600: '#6d5dfc', 700: '#5546d6',
+        },
         ink: {
           50: '#f6f7f9', 100: '#eceef2', 200: '#d5d9e2', 300: '#b0b8c7',
           400: '#8590a5', 500: '#66718a', 600: '#515a70', 700: '#42495b',
@@ -31,9 +35,24 @@ export default {
       keyframes: {
         'fade-in': { from: { opacity: 0, transform: 'translateY(4px)' }, to: { opacity: 1, transform: 'none' } },
         shimmer: { '100%': { transform: 'translateX(100%)' } },
+        'slide-up': { from: { opacity: 0, transform: 'translateY(10px)' }, to: { opacity: 1, transform: 'none' } },
+        'slide-in-right': { from: { opacity: 0, transform: 'translateX(16px)' }, to: { opacity: 1, transform: 'none' } },
+        'pop-in': { from: { opacity: 0, transform: 'scale(.96)' }, to: { opacity: 1, transform: 'none' } },
+        'ai-sheen': { to: { backgroundPosition: '200% center' } },
+        'pulse-ring': {
+          '0%': { transform: 'scale(.8)', opacity: '.7' },
+          '70%': { transform: 'scale(1.6)', opacity: '0' },
+          '100%': { transform: 'scale(1.6)', opacity: '0' },
+        },
+        'draw-in': { from: { strokeDashoffset: '1000' }, to: { strokeDashoffset: '0' } },
       },
       animation: {
         'fade-in': 'fade-in .18s ease-out',
+        'slide-up': 'slide-up .35s cubic-bezier(.2,.8,.2,1) both',
+        'slide-in-right': 'slide-in-right .3s cubic-bezier(.2,.8,.2,1) both',
+        'pop-in': 'pop-in .22s cubic-bezier(.2,.8,.2,1) both',
+        'ai-sheen': 'ai-sheen 5s linear infinite',
+        'pulse-ring': 'pulse-ring 2.2s cubic-bezier(.2,.8,.2,1) infinite',
       },
     },
   },

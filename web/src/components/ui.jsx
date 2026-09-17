@@ -1,5 +1,5 @@
 import {
-  createContext, useContext, useState, useCallback, useEffect,
+  createContext, useContext, useState, useCallback, useEffect, useRef,
 } from 'react';
 import {
   CircleCheck, CircleAlert, Info, X, Inbox, TriangleAlert, Loader2, Search, ChevronLeft, ChevronRight,
@@ -58,7 +58,7 @@ export function ToastProvider({ children }) {
             <div
               key={t.id}
               role="status"
-              className={`pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl bg-white px-4 py-3 text-sm text-ink-800 shadow-pop ring-1 ${style.ring} animate-fade-in dark:bg-ink-850 dark:text-ink-100`}
+              className={`pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl bg-white px-4 py-3 text-sm text-ink-800 shadow-pop ring-1 ${style.ring} animate-slide-in-right dark:bg-ink-850 dark:text-ink-100`}
             >
               <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${style.iconClass}`} strokeWidth={2} aria-hidden />
               <span className="flex-1 leading-snug">{t.message}</span>
@@ -147,20 +147,56 @@ const STAT_TONES = {
   brand: { value: 'text-brand-600 dark:text-brand-300', chip: 'bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300' },
 };
 
-export function Stat({ label, value, hint, tone = 'default', icon }) {
+// Counts a number up when it first appears. Anything that is not a plain
+// number (money, percentages, dashes) is rendered as given, and a visitor who
+// asked for reduced motion just gets the final value.
+export function CountUp({ value, duration = 900, className = '' }) {
+  const numeric = typeof value === 'number' && Number.isFinite(value);
+  const [shown, setShown] = useState(numeric ? value : null);
+  const fromRef = useRef(0);
+
+  useEffect(() => {
+    if (!numeric) return undefined;
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || value === fromRef.current) { setShown(value); return undefined; }
+    const from = fromRef.current;
+    const start = performance.now();
+    let raf = 0;
+    const tick = (now) => {
+      const p = Math.min(1, (now - start) / duration);
+      const eased = 1 - (1 - p) ** 3;
+      setShown(Math.round(from + (value - from) * eased));
+      if (p < 1) raf = requestAnimationFrame(tick);
+      else fromRef.current = value;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value, numeric, duration]);
+
+  if (!numeric) return <span className={className}>{value}</span>;
+  return <span className={`tabular ${className}`}>{Number(shown ?? 0).toLocaleString('en-IN')}</span>;
+}
+
+export function Stat({ label, value, hint, tone = 'default', icon, countUp = true }) {
   const t = STAT_TONES[tone] || STAT_TONES.default;
   return (
-    <div className="card group relative overflow-hidden p-5 transition duration-200 hover:-translate-y-0.5 hover:shadow-pop">
-      <div className="flex items-start justify-between gap-3">
+    <div className="card group relative overflow-hidden p-5 lift">
+      <span
+        className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-current opacity-0 blur-2xl transition-opacity duration-300 group-hover:opacity-[0.07]"
+        aria-hidden
+      />
+      <div className="relative flex items-start justify-between gap-3">
         <p className="text-[13px] font-medium text-ink-500 dark:text-ink-400">{label}</p>
         {icon && (
-          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${t.chip}`}>
+          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl transition-transform duration-300 group-hover:scale-110 ${t.chip}`}>
             {renderIcon(icon, 'h-[18px] w-[18px]')}
           </span>
         )}
       </div>
-      <p className={`mt-2 text-[1.65rem] font-semibold leading-tight tracking-tight tabular-nums ${t.value}`}>
-        {value === null || value === undefined || value === '' ? '—' : value}
+      <p className={`relative mt-2 text-[1.65rem] font-semibold leading-tight tracking-tight tabular-nums ${t.value}`}>
+        {value === null || value === undefined || value === ''
+          ? '—'
+          : (countUp ? <CountUp value={value} /> : value)}
       </p>
       {hint && <p className="mt-1 text-xs text-ink-500">{hint}</p>}
     </div>
@@ -284,7 +320,7 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }) {
         role="dialog"
         aria-modal="true"
         aria-label={typeof title === 'string' ? title : undefined}
-        className={`relative z-10 flex max-h-[92vh] w-full ${sizes[size]} flex-col overflow-hidden rounded-t-3xl border border-ink-200 bg-white shadow-pop animate-page dark:border-white/10 dark:bg-ink-900 sm:rounded-3xl`}
+        className={`relative z-10 flex max-h-[92vh] w-full ${sizes[size]} flex-col overflow-hidden rounded-t-3xl border border-ink-200 bg-white shadow-pop animate-pop-in dark:border-white/10 dark:bg-ink-900 sm:rounded-3xl`}
       >
         <header className="flex items-center justify-between gap-3 border-b border-ink-100 px-6 py-4 dark:border-white/[0.06]">
           <h2 className="text-base font-semibold text-ink-900 dark:text-white">{title}</h2>

@@ -108,6 +108,10 @@ app.use('/api/files', require('./routes/files'));
 // The public product page posts demo requests here without a session.
 app.use('/api/public', require('./routes/public'));
 
+// Door check-in devices have no user session: they authenticate with their own
+// rotatable device token, so this sits outside the bearer-token router.
+app.use('/api/kiosk', require('./routes/kiosk'));
+
 // --- Authenticated API -----------------------------------------------------
 
 const api = express.Router();
@@ -130,6 +134,7 @@ api.use('/pay', require('./routes/pay').router);
 api.use('/push', require('./routes/push'));
 api.use('/ai', require('./routes/ai'));
 api.use('/insights', require('./routes/insights'));
+api.use('/cards', require('./routes/cards'));
 
 app.use('/api', api);
 

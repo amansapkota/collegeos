@@ -347,6 +347,11 @@ const SETTING_FIELDS = [
     ['attendance.min_percent', 'Minimum attendance %', 'number'],
     ['academics.pass_percent', 'Pass percentage', 'number'],
   ] },
+  { group: 'Card check-in', items: [
+    ['attendance.checkin_early_minutes', 'Open check-in this many minutes before a class', 'number'],
+    ['attendance.checkin_late_minutes', 'Count as late after this many minutes', 'number'],
+    ['attendance.checkin_after_minutes', 'Keep check-in open this long after a class ends', 'number'],
+  ] },
 ];
 
 export function Settings() {

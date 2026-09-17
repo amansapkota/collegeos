@@ -1,0 +1,231 @@
+'use strict';
+const express = require('express');
+const crypto = require('crypto');
+const db = require('../config/db');
+const cards = require('../services/cards');
+const qr = require('../services/qr');
+const { can } = require('../middleware/rbac');
+const { audit } = require('../middleware/audit');
+const { ApiError, asyncHandler, paginate } = require('../utils/http');
+const { V } = require('../utils/validate');
+const { resolveStudent } = require('../utils/scope');
+
+const router = express.Router();
+const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
+
+// A student (or a guardian, for the child they are viewing) sees their own
+// card and can print it themselves. No card permission is involved: the scope
+// helper decides whose record this is.
+router.get('/mine', asyncHandler(async (req, res) => {
+  const student = await resolveStudent(req, req.query.student_id);
+  const card = await db.one(
+    `SELECT c.id, c.serial, c.status, c.issue_no, c.valid_until, c.issued_at, c.last_used_at, c.uid
+       FROM id_cards c WHERE c.student_id = ? AND c.status = 'active' ORDER BY c.id DESC LIMIT 1`,
+    [student.id],
+  );
+  if (!card) return res.json({ card: null });
+  const { uid, ...safe } = card;
+  const payload = cards.payloadFor(uid);
+  return res.json({ card: { ...safe, qr: qr.svgPath(payload) } });
+}));
+
+// --- Student ID cards ------------------------------------------------------
+
+// The students list, each with their current card (or none) so the office can
+// see at a glance who still has to be issued one.
+router.get('/', can('idcards.view'), asyncHandler(async (req, res) => {
+  const { page, limit, offset } = paginate(req, 50);
+  const where = ["s.status = 'active'"];
+  const params = [];
+  if (req.query.q) {
+    where.push('(u.full_name LIKE ? OR s.admission_no LIKE ? OR c.serial LIKE ?)');
+    const like = `%${req.query.q}%`;
+    params.push(like, like, like);
+  }
+  if (req.query.program_id) { where.push('s.program_id = ?'); params.push(req.query.program_id); }
+  if (req.query.section_id) { where.push('s.section_id = ?'); params.push(req.query.section_id); }
+  if (req.query.batch_id) { where.push('s.batch_id = ?'); params.push(req.query.batch_id); }
+  if (req.query.state === 'issued') where.push('c.id IS NOT NULL');
+  if (req.query.state === 'missing') where.push('c.id IS NULL');
+
+  const whereSql = `WHERE ${where.join(' AND ')}`;
+  const from = `
+      FROM students s
+      JOIN users u ON u.id = s.user_id
+      LEFT JOIN id_cards c ON c.student_id = s.id AND c.status = 'active'
+      LEFT JOIN programs p ON p.id = s.program_id
+      LEFT JOIN sections sec ON sec.id = s.section_id
+      ${whereSql}`;
+
+  const rows = await db.query(
+    `SELECT s.id AS student_id, s.admission_no, s.roll_no, u.full_name, u.avatar_path,
+            p.name AS program_name, sec.name AS section_name,
+            c.id AS card_id, c.serial, c.status AS card_status, c.issue_no,
+            c.nfc_uid, c.valid_until, c.issued_at, c.last_used_at
+       ${from}
+      ORDER BY u.full_name LIMIT ${limit} OFFSET ${offset}`, params,
+  );
+  const count = await db.one(`SELECT COUNT(*) AS total ${from}`, params);
+  const stats = await db.one(
+    `SELECT COUNT(*) AS students,
+            SUM(c.id IS NOT NULL) AS issued
+       FROM students s LEFT JOIN id_cards c ON c.student_id = s.id AND c.status = 'active'
+      WHERE s.status = 'active'`,
+  );
+  res.json({
+    data: rows,
+    page,
+    limit,
+    total: Number(count.total),
+    summary: { students: Number(stats.students), issued: Number(stats.issued || 0) },
+  });
+}));
+
+// Issue or reissue. Reissuing retires the old card, so a lost card stops
+// opening anything the moment the replacement is printed.
+router.post('/issue', can('idcards.manage'), asyncHandler(async (req, res) => {
+  const ids = Array.isArray(req.body.student_ids) ? req.body.student_ids : [req.body.student_id];
+  const studentIds = ids.map((n) => Number(n)).filter((n) => Number.isInteger(n) && n > 0);
+  if (!studentIds.length) throw ApiError.unprocessable('Choose at least one student');
+  if (studentIds.length > 500) throw ApiError.unprocessable('Issue at most 500 cards at a time');
+  const validUntil = req.body.valid_until ? V.date(req.body.valid_until, { field: 'Valid until' }) : null;
+
+  const issued = [];
+  const failed = [];
+  for (const id of studentIds) {
+    // Sequential on purpose: the serial counter must not race itself.
+    // eslint-disable-next-line no-await-in-loop
+    const out = await cards.issue(id, { issuedBy: req.user.id, validUntil });
+    if (out.error) failed.push({ student_id: id, error: out.error });
+    else issued.push({ student_id: id, ...out });
+  }
+  await audit(req, 'idcard.issue', 'student', studentIds.join(','), { count: issued.length });
+  res.status(201).json({ issued: issued.length, failed, cards: issued });
+}));
+
+router.patch('/:id', can('idcards.manage'), asyncHandler(async (req, res) => {
+  const card = await cards.getById(req.params.id);
+  if (!card) throw ApiError.notFound('Card not found');
+
+  if (req.body.status !== undefined) {
+    const status = V.enum_(req.body.status, ['active', 'lost', 'revoked'], { field: 'Status', required: true });
+    await cards.setStatus(card.id, status, { revoke: status !== 'active' });
+    await audit(req, 'idcard.status', 'id_card', card.id, { status });
+  }
+  if (req.body.nfc_uid !== undefined) {
+    const out = await cards.setNfc(card.id, req.body.nfc_uid);
+    if (out.error) throw ApiError.unprocessable(out.error);
+    await audit(req, 'idcard.nfc', 'id_card', card.id, {});
+  }
+  const updated = await cards.getById(card.id);
+  res.json({ ok: true, card: { ...updated, uid: undefined, qr: qr.svgPath(cards.payloadFor(updated.uid)) } });
+}));
+
+// History for one student: every card ever issued to them.
+router.get('/student/:id', can('idcards.view'), asyncHandler(async (req, res) => {
+  const rows = await db.query(
+    `SELECT c.*, u.full_name AS issued_by_name FROM id_cards c
+       LEFT JOIN users u ON u.id = c.issued_by
+      WHERE c.student_id = ? ORDER BY c.id DESC`, [req.params.id],
+  );
+  res.json({ data: rows });
+}));
+
+// One card's printable detail, including the QR exactly as it is printed.
+router.get('/:id/preview', can('idcards.view'), asyncHandler(async (req, res) => {
+  const card = await cards.getById(req.params.id);
+  if (!card) throw ApiError.notFound('Card not found');
+  const { uid, ...safe } = card;
+  res.json({ ...safe, qr: qr.svgPath(cards.payloadFor(uid)) });
+}));
+
+// --- Check-in devices ------------------------------------------------------
+
+router.get('/devices/list', can('devices.view'), asyncHandler(async (req, res) => {
+  const rows = await db.query(
+    `SELECT d.*, r.name AS room_name, c.name AS campus_name,
+            (SELECT COUNT(*) FROM attendance_checkins ck
+              WHERE ck.device_id = d.id AND ck.created_at >= CURDATE()) AS taps_today
+       FROM attendance_devices d
+       LEFT JOIN rooms r ON r.id = d.room_id
+       LEFT JOIN campuses c ON c.id = d.campus_id
+      ORDER BY d.name`,
+  );
+  res.json({ data: rows });
+}));
+
+// The token is shown once, here, and stored only as a hash: losing it means
+// rotating it, never reading it back.
+router.post('/devices', can('devices.manage'), asyncHandler(async (req, res) => {
+  const name = V.str(req.body.name, { field: 'Device name', required: true, max: 120 });
+  const roomId = V.int(req.body.room_id, { field: 'Room' }) || null;
+  const campusId = V.int(req.body.campus_id, { field: 'Campus' }) || null;
+  const token = `acd_${crypto.randomBytes(24).toString('base64url')}`;
+  const result = await db.exec(
+    'INSERT INTO attendance_devices (name, token_hash, room_id, campus_id, created_by) VALUES (?,?,?,?,?)',
+    [name, sha256(token), roomId, campusId, req.user.id],
+  );
+  await audit(req, 'device.create', 'attendance_device', result.insertId, { name });
+  res.status(201).json({ id: result.insertId, name, token });
+}));
+
+router.post('/devices/:id/rotate', can('devices.manage'), asyncHandler(async (req, res) => {
+  const device = await db.one('SELECT * FROM attendance_devices WHERE id = ?', [req.params.id]);
+  if (!device) throw ApiError.notFound('Device not found');
+  const token = `acd_${crypto.randomBytes(24).toString('base64url')}`;
+  await db.exec('UPDATE attendance_devices SET token_hash = ? WHERE id = ?', [sha256(token), device.id]);
+  await audit(req, 'device.rotate', 'attendance_device', device.id, {});
+  res.json({ id: device.id, name: device.name, token });
+}));
+
+router.patch('/devices/:id', can('devices.manage'), asyncHandler(async (req, res) => {
+  const device = await db.one('SELECT * FROM attendance_devices WHERE id = ?', [req.params.id]);
+  if (!device) throw ApiError.notFound('Device not found');
+  const fields = [];
+  const params = [];
+  if (req.body.name !== undefined) { fields.push('name = ?'); params.push(V.str(req.body.name, { field: 'Name', required: true, max: 120 })); }
+  if (req.body.room_id !== undefined) { fields.push('room_id = ?'); params.push(V.int(req.body.room_id, { field: 'Room' })); }
+  if (req.body.status !== undefined) { fields.push('status = ?'); params.push(V.enum_(req.body.status, ['active', 'disabled'], { field: 'Status', required: true })); }
+  if (!fields.length) throw ApiError.badRequest('Nothing to update');
+  params.push(device.id);
+  await db.exec(`UPDATE attendance_devices SET ${fields.join(', ')} WHERE id = ?`, params);
+  await audit(req, 'device.update', 'attendance_device', device.id, {});
+  res.json({ ok: true });
+}));
+
+router.delete('/devices/:id', can('devices.manage'), asyncHandler(async (req, res) => {
+  const result = await db.exec('DELETE FROM attendance_devices WHERE id = ?', [req.params.id]);
+  if (!result.affectedRows) throw ApiError.notFound('Device not found');
+  await audit(req, 'device.delete', 'attendance_device', req.params.id, {});
+  res.json({ ok: true });
+}));
+
+// --- Check-in log ----------------------------------------------------------
+
+router.get('/checkins', can('attendance.view'), asyncHandler(async (req, res) => {
+  const { page, limit, offset } = paginate(req, 50);
+  const where = [];
+  const params = [];
+  if (req.query.result) { where.push('ck.result = ?'); params.push(req.query.result); }
+  if (req.query.device_id) { where.push('ck.device_id = ?'); params.push(req.query.device_id); }
+  if (req.query.date) { where.push('DATE(ck.created_at) = ?'); params.push(V.date(req.query.date, { field: 'Date' })); }
+  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+
+  const rows = await db.query(
+    `SELECT ck.*, u.full_name AS student_name, s.admission_no, d.name AS device_name,
+            c.code AS course_code, su.full_name AS scanned_by_name
+       FROM attendance_checkins ck
+       LEFT JOIN students s ON s.id = ck.student_id
+       LEFT JOIN users u ON u.id = s.user_id
+       LEFT JOIN attendance_devices d ON d.id = ck.device_id
+       LEFT JOIN course_offerings o ON o.id = ck.offering_id
+       LEFT JOIN courses c ON c.id = o.course_id
+       LEFT JOIN users su ON su.id = ck.scanned_by
+       ${whereSql}
+      ORDER BY ck.id DESC LIMIT ${limit} OFFSET ${offset}`, params,
+  );
+  const count = await db.one(`SELECT COUNT(*) AS total FROM attendance_checkins ck ${whereSql}`, params);
+  res.json({ data: rows, page, limit, total: Number(count.total) });
+}));
+
+module.exports = router;

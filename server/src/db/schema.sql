@@ -1174,3 +1174,61 @@ CREATE TABLE IF NOT EXISTS demo_requests (
   updated_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX idx_demo_status (status, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- v4: ID cards and tap attendance -----------------------------------------
+
+CREATE TABLE IF NOT EXISTS id_cards (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  student_id  INT NOT NULL,
+  serial      VARCHAR(40) NOT NULL UNIQUE,   -- printed on the card, human readable
+  uid         CHAR(32)    NOT NULL UNIQUE,   -- random, encoded in the QR
+  nfc_uid     VARCHAR(64) NULL UNIQUE,       -- optional physical NFC/RFID serial
+  status      ENUM('active','lost','revoked','replaced') NOT NULL DEFAULT 'active',
+  issue_no    INT NOT NULL DEFAULT 1,        -- 2nd, 3rd ... replacement of a lost card
+  valid_until DATE NULL,
+  issued_by   INT NULL,
+  issued_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  revoked_at  DATETIME NULL,
+  last_used_at DATETIME NULL,
+  CONSTRAINT fk_card_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
+  CONSTRAINT fk_card_issuer FOREIGN KEY (issued_by) REFERENCES users(id) ON DELETE SET NULL,
+  INDEX idx_card_student (student_id, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS attendance_devices (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  name        VARCHAR(120) NOT NULL,
+  token_hash  CHAR(64) NOT NULL UNIQUE,      -- sha256 of the device token
+  room_id     INT NULL,                      -- binds taps to the classes in this room
+  campus_id   INT NULL,
+  status      ENUM('active','disabled') NOT NULL DEFAULT 'active',
+  last_seen_at DATETIME NULL,
+  last_seen_ip VARCHAR(64) NULL,
+  created_by  INT NULL,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_dev_room FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE SET NULL,
+  CONSTRAINT fk_dev_campus FOREIGN KEY (campus_id) REFERENCES campuses(id) ON DELETE SET NULL,
+  CONSTRAINT fk_dev_creator FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Every tap is logged, accepted or not: the QR is printed on a card anyone can
+-- photograph, so the log is what makes misuse visible.
+CREATE TABLE IF NOT EXISTS attendance_checkins (
+  id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+  card_id     INT NULL,
+  student_id  INT NULL,
+  device_id   INT NULL,
+  scanned_by  INT NULL,                      -- set when a teacher scans instead
+  offering_id INT NULL,
+  session_id  INT NULL,
+  result      ENUM('present','late','duplicate','no_session','not_enrolled','unknown_card','inactive_card','device_disabled') NOT NULL,
+  source      ENUM('kiosk','teacher','manual') NOT NULL DEFAULT 'kiosk',
+  ip          VARCHAR(64) NULL,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_chk_card FOREIGN KEY (card_id) REFERENCES id_cards(id) ON DELETE SET NULL,
+  CONSTRAINT fk_chk_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE SET NULL,
+  CONSTRAINT fk_chk_device FOREIGN KEY (device_id) REFERENCES attendance_devices(id) ON DELETE SET NULL,
+  CONSTRAINT fk_chk_off FOREIGN KEY (offering_id) REFERENCES course_offerings(id) ON DELETE SET NULL,
+  INDEX idx_chk_created (created_at),
+  INDEX idx_chk_student (student_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
