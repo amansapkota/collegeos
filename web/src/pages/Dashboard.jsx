@@ -5,6 +5,8 @@ import {
 } from 'recharts';
 import { useAuth } from '../context/AuthContext';
 import { useFetch } from '../lib/hooks';
+import { useWard } from '../context/WardContext';
+import { StudentInsightCard } from '../components/AIWidgets';
 import {
   PageHeader, Card, Stat, Loading, ErrorState, EmptyState, StatusBadge, Badge,
 } from '../components/ui';
@@ -164,6 +166,7 @@ function StudentDashboard({ data }) {
         </div>
 
         <div className="space-y-4">
+          {data.portal === 'student' && <StudentInsightCard audience="self" title="My progress insight" />}
           <NoticeList notices={data.notices} />
           <Card title="Fee summary">
             <dl className="space-y-2 text-sm">
@@ -337,7 +340,8 @@ function AdminDashboard({ data }) {
 
 export default function Dashboard() {
   const { user, portal } = useAuth();
-  const { data, loading, error, refetch } = useFetch('/dashboard');
+  const { wardQuery, wardId } = useWard();
+  const { data, loading, error, refetch } = useFetch('/dashboard', wardQuery, [wardId]);
 
   const greeting = (() => {
     const h = new Date().getHours();

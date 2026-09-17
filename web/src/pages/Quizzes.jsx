@@ -9,6 +9,8 @@ import {
 } from '../components/ui';
 import { fmtDateTime, fmtRelative, fmtPercent } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
+import { useAI } from '../context/AIContext';
+import { AIQuestionGenerator } from '../components/AIWidgets';
 
 function useMyClasses() {
   const { can } = useAuth();
@@ -34,6 +36,8 @@ const AUTO_KINDS = ['mcq', 'multi', 'truefalse'];
 
 export function QuestionBank() {
   const { can } = useAuth();
+  const { available: aiAvailable } = useAI();
+  const [generating, setGenerating] = useState(false);
   const toast = useToast();
   const courses = useFetch('/academics/courses', { limit: 500 });
   const list = useList('/quizzes/questions');
@@ -116,11 +120,18 @@ export function QuestionBank() {
         title="Question bank"
         subtitle="Reusable questions that quizzes and papers are built from."
         actions={can('questions.manage') && (
-          <button type="button" className="btn-primary" onClick={openNew}>
-            <span aria-hidden>＋</span> Add question
-          </button>
+          <>
+            {aiAvailable && (
+              <button type="button" className="btn-secondary" onClick={() => setGenerating(true)}>✦ Generate with AI</button>
+            )}
+            <button type="button" className="btn-primary" onClick={openNew}>
+              <span aria-hidden>＋</span> Add question
+            </button>
+          </>
         )}
       />
+
+      <AIQuestionGenerator open={generating} onClose={() => setGenerating(false)} onSaved={list.refetch} />
 
       <Card bodyClass="">
         <div className="flex flex-wrap items-center gap-2 border-b border-ink-200 px-4 py-3 dark:border-ink-800 sm:px-5">

@@ -9,6 +9,8 @@ import {
 } from '../components/ui';
 import { fmtDate, fmtMoney, fmtPercent, initials, percentTone } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
+import ImportStudents from '../components/ImportStudents';
+import { StudentInsightCard } from '../components/AIWidgets';
 
 const opts = (rows) => (rows || []).map((r) => ({ value: r.id, label: r.name }));
 
@@ -149,6 +151,7 @@ export function StudentList() {
   const { data: lookups } = useFetch('/academics/lookups');
   const list = useList('/people/students');
   const [admitting, setAdmitting] = useState(false);
+  const [importing, setImporting] = useState(false);
   const navigate = useNavigate();
 
   return (
@@ -157,9 +160,12 @@ export function StudentList() {
         title="Students"
         subtitle="Everyone enrolled, with their programme, batch and status."
         actions={can('students.manage') && (
-          <button type="button" className="btn-primary" onClick={() => setAdmitting(true)}>
-            <span aria-hidden>＋</span> Admit student
-          </button>
+          <>
+            <button type="button" className="btn-secondary" onClick={() => setImporting(true)}>Import CSV</button>
+            <button type="button" className="btn-primary" onClick={() => setAdmitting(true)}>
+              <span aria-hidden>＋</span> Admit student
+            </button>
+          </>
         )}
       />
 
@@ -231,6 +237,8 @@ export function StudentList() {
           </>
         )}
       </Card>
+
+      <ImportStudents open={importing} onClose={() => setImporting(false)} onDone={list.refetch} />
 
       <AdmitModal
         open={admitting}
@@ -329,6 +337,7 @@ export function StudentDetail() {
 
       {tab === 'overview' && (
         <div className="grid gap-4 lg:grid-cols-2">
+          <div className="lg:col-span-2"><StudentInsightCard studentId={student.id} /></div>
           <Card title="Personal details">
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
               {[
@@ -421,7 +430,11 @@ export function StudentDetail() {
       )}
 
       {tab === 'results' && (
-        <Card bodyClass="">
+        <Card
+          bodyClass=""
+          title="Term results"
+          actions={<a className="btn-secondary btn-sm" href={api.docUrl('transcript', student.id)} target="_blank" rel="noreferrer">Transcript PDF</a>}
+        >
           <Table
             columns={[
               { key: 'term_name', header: 'Term', render: (r) => <span className="font-medium">{r.term_name}</span> },

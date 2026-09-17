@@ -399,6 +399,7 @@ export function Payroll() {
                 { key: 'total_deductions', header: 'Deductions', className: 'text-right tabular-nums', render: (r) => fmtMoney(r.total_deductions) },
                 { key: 'net', header: 'Net', className: 'text-right tabular-nums font-medium', render: (r) => fmtMoney(r.net) },
                 { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
+                { key: '_pdf', header: '', render: (r) => <a className="link text-xs" href={api.docUrl('payslip', r.id)} target="_blank" rel="noreferrer">PDF</a> },
                 ...(can('payroll.manage') ? [{
                   key: '_a',
                   header: '',
@@ -497,6 +498,7 @@ export function MyPayslips() {
               { key: 'total_deductions', header: 'Deductions', className: 'text-right tabular-nums', render: (r) => fmtMoney(r.total_deductions) },
               { key: 'net', header: 'Net pay', className: 'text-right tabular-nums font-semibold', render: (r) => fmtMoney(r.net) },
               { key: 'paid_at', header: 'Paid', render: (r) => (r.paid_at ? fmtDate(r.paid_at) : '—') },
+              { key: '_pdf', header: '', className: 'text-right', render: (r) => <a className="btn-secondary btn-sm" href={api.docUrl('payslip', r.id)} target="_blank" rel="noreferrer">PDF</a> },
             ]}
             rows={data}
             empty={<EmptyState icon="🧮" title="No payslips yet" message="They appear here once payroll is closed for a month." />}

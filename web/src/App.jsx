@@ -36,6 +36,8 @@ import {
 import {
   Users, Roles, Settings, Audit, Reports,
 } from './pages/Admin';
+import AttendanceAlerts from './pages/AttendanceAlerts';
+import Integrations from './pages/Integrations';
 
 function RequireAuth({ children }) {
   const { user, loading } = useAuth();
@@ -156,6 +158,7 @@ export default function App() {
         <Route path="quizzes/:id/attempt/:attemptId" element={<Guard perm={['quizzes.attempt']}><QuizAttempt /></Guard>} />
         <Route path="quizzes/:id/attempt/:attemptId/review" element={<Guard perm={['quizzes.view', 'quizzes.attempt']}><QuizReview /></Guard>} />
         <Route path="attendance" element={<Guard perm={['attendance.view']}><Attendance /></Guard>} />
+        <Route path="insights/attendance" element={<Guard perm={['attendance.report']}><AttendanceAlerts /></Guard>} />
 
         <Route path="exams" element={<Guard perm={['exams.view']}><ExamList /></Guard>} />
         <Route path="exams/:id" element={<Guard perm={['exams.view']}><ExamDetail /></Guard>} />
@@ -198,6 +201,7 @@ export default function App() {
         <Route path="users" element={<Guard perm={['users.view']}><Users /></Guard>} />
         <Route path="roles" element={<Guard perm={['roles.view']}><Roles /></Guard>} />
         <Route path="settings" element={<Guard perm={['settings.view']}><Settings /></Guard>} />
+        <Route path="settings/integrations" element={<Guard perm={['settings.view']}><Integrations /></Guard>} />
         <Route path="audit" element={<Guard perm={['audit.view']}><Audit /></Guard>} />
 
         <Route path="*" element={<NotFound />} />

@@ -4,7 +4,8 @@ import api from '../lib/api';
 import {
   PageHeader, Card, Field, Input, Spinner, Badge, useToast,
 } from '../components/ui';
-import { initials, fmtDateTime } from '../lib/format';
+import { initials } from '../lib/format';
+import { PushToggle } from './Integrations';
 
 export default function Account() {
   const { user, refreshUser, roles } = useAuth();
@@ -137,6 +138,11 @@ export default function Account() {
               </>
             )}
           </dl>
+        </Card>
+
+        <Card title="Notifications" className="lg:col-span-3">
+          <p className="mb-3 text-sm text-ink-500">Get notices, grades, fee reminders and messages as notifications on this device, even when the portal is closed.</p>
+          <PushToggle />
         </Card>
 
         <Card title="Change password" className="lg:col-span-2">

@@ -9,6 +9,7 @@ import {
 } from '../components/ui';
 import { fmtDate, fmtDateTime, fmtRelative, fmtBytes } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
+import { AskAIButton } from '../components/AIWidgets';
 
 function useMyClasses() {
   const { can } = useAuth();
@@ -113,6 +114,7 @@ export function Materials() {
                   render: (r) => (
                     <span className="flex justify-end gap-1.5">
                       {!r.is_published && <Badge tone="amber">draft</Badge>}
+                      <AskAIButton material={r} />
                       {r.file_path && <a className="btn-secondary btn-sm" href={api.fileUrl(r.file_path, true)}>Download</a>}
                       {r.url && <a className="btn-secondary btn-sm" href={r.url} target="_blank" rel="noreferrer">Open</a>}
                       {can('materials.manage') && (

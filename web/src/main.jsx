@@ -4,6 +4,8 @@ import { BrowserRouter } from 'react-router-dom';
 import './index.css';
 import App from './App';
 import { AuthProvider } from './context/AuthContext';
+import { WardProvider } from './context/WardContext';
+import { AIProvider } from './context/AIContext';
 import { ToastProvider } from './components/ui';
 
 // The stored theme is applied before React paints so the first frame is never
@@ -20,7 +22,11 @@ createRoot(document.getElementById('root')).render(
     <BrowserRouter>
       <ToastProvider>
         <AuthProvider>
-          <App />
+          <WardProvider>
+            <AIProvider>
+              <App />
+            </AIProvider>
+          </WardProvider>
         </AuthProvider>
       </ToastProvider>
     </BrowserRouter>

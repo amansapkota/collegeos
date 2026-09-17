@@ -26,6 +26,7 @@ export const NAV = [
       { to: '/assignments', label: 'Assignments', icon: '📝', perm: ['assignments.view'] },
       { to: '/quizzes', label: 'Quizzes', icon: '❓', perm: ['quizzes.view', 'quizzes.attempt'] },
       { to: '/attendance', label: 'Attendance', icon: '✔', perm: ['attendance.view'] },
+      { to: '/insights/attendance', label: 'Attendance alerts', icon: '⚠', perm: ['attendance.report'] },
     ],
   },
   {
@@ -92,6 +93,7 @@ export const NAV = [
       { to: '/users', label: 'Users', icon: '🔑', perm: ['users.view'] },
       { to: '/roles', label: 'Roles & permissions', icon: '🛡', perm: ['roles.view'] },
       { to: '/settings', label: 'Settings', icon: '⚙', perm: ['settings.view'] },
+      { to: '/settings/integrations', label: 'Integrations', icon: '🔌', perm: ['settings.view'] },
       { to: '/audit', label: 'Audit log', icon: '🕵', perm: ['audit.view'] },
     ],
   },

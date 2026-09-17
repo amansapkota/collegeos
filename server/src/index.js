@@ -33,6 +33,9 @@ app.use(helmet({
       connectSrc: ["'self'"],
       objectSrc: ["'none'"],
       frameAncestors: ["'none'"],
+      // eSewa only accepts a browser form POST. Without these, helmet's default
+      // form-action 'self' silently blocks the Pay with eSewa button.
+      formAction: ["'self'", 'https://rc-epay.esewa.com.np', 'https://epay.esewa.com.np'],
     },
   },
   crossOriginEmbedderPolicy: false,

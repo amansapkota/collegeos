@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import api from '../lib/api';
 import { useList, useFetch } from '../lib/hooks';
@@ -10,6 +10,8 @@ import {
 } from '../components/ui';
 import { fmtDate, fmtDateTime, fmtMoney, todayISO } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
+import { useWard } from '../context/WardContext';
+import { PayOnlineButton, usePaymentOutcome } from '../components/PayOnline';
 
 const opts = (rows) => (rows || []).map((r) => ({ value: r.id, label: r.name }));
 
@@ -24,8 +26,25 @@ export function Invoices() {
   const { can, hasRole } = useAuth();
   const [params] = useSearchParams();
   const { data: lookups } = useFetch('/academics/lookups');
-  const list = useList('/finance/invoices', params.get('status') ? { status: params.get('status') } : {});
+  const { wardQuery, wardId } = useWard();
+  const list = useList('/finance/invoices', { ...(params.get('status') ? { status: params.get('status') } : {}), ...wardQuery });
   const isOwner = hasRole('student', 'guardian');
+  usePaymentOutcome(() => list.refetch());
+  const toast = useToast();
+  const [reminding, setReminding] = useState(false);
+  useEffect(() => { if (wardId) list.setFilter('student_id', wardId); }, [wardId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const sendReminders = async () => {
+    setReminding(true);
+    try {
+      const res = await api.post('/finance/reminders', { channels: ['app', 'sms', 'email'], overdue_only: true });
+      toast.success(`Reminders going out to ${res.students} student(s) with overdue fees`);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setReminding(false);
+    }
+  };
 
   const [creating, setCreating] = useState(false);
   const [bulk, setBulk] = useState(false);
@@ -39,6 +58,9 @@ export function Invoices() {
         subtitle={isOwner ? 'Fees billed to you, and what is still outstanding.' : 'Fee bills issued to students.'}
         actions={can('invoices.manage') && (
           <>
+            <button type="button" className="btn-secondary" onClick={sendReminders} disabled={reminding}>
+              {reminding && <Spinner className="h-4 w-4" />} Remind overdue
+            </button>
             <button type="button" className="btn-secondary" onClick={() => setBulk(true)}>Bill a batch</button>
             <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
               <span aria-hidden>＋</span> New invoice
@@ -318,6 +340,7 @@ export function InvoiceDetail() {
   const toast = useToast();
   const { data, loading, error, refetch } = useFetch(`/finance/invoices/${id}`);
   const [paying, setPaying] = useState(false);
+  usePaymentOutcome(() => refetch());
 
   if (loading) return <Loading rows={8} />;
   if (error) return <ErrorState error={error} onRetry={refetch} />;
@@ -332,6 +355,8 @@ export function InvoiceDetail() {
         actions={(
           <>
             <StatusBadge status={data.status} />
+            <a className="btn-secondary" href={api.docUrl('invoice', data.id)} target="_blank" rel="noreferrer">PDF</a>
+            <PayOnlineButton invoice={data} />
             {can('payments.manage') && Number(data.balance) > 0 && (
               <button type="button" className="btn-primary" onClick={() => setPaying(true)}>Record payment</button>
             )}
@@ -385,6 +410,7 @@ export function InvoiceDetail() {
               { key: 'paid_at', header: 'Date', render: (r) => fmtDate(r.paid_at) },
               { key: 'method', header: 'Method', render: (r) => <Badge>{r.method}</Badge> },
               { key: 'amount', header: 'Amount', className: 'text-right tabular-nums', render: (r) => fmtMoney(r.amount) },
+              { key: '_r', header: '', className: 'text-right', render: (r) => <a className="link text-xs" href={api.docUrl('receipt', r.id)} target="_blank" rel="noreferrer">Receipt</a> },
             ]}
             rows={data.payments}
             empty={<EmptyState icon="💳" title="No payments recorded" />}
@@ -489,7 +515,8 @@ function PaymentModal({ open, onClose, onDone, invoice }) {
 export function Payments() {
   const { can, hasRole } = useAuth();
   const toast = useToast();
-  const list = useList('/finance/payments');
+  const { wardQuery } = useWard();
+  const list = useList('/finance/payments', wardQuery);
   const [paying, setPaying] = useState(false);
   const isOwner = hasRole('student', 'guardian');
 
@@ -545,6 +572,7 @@ export function Payments() {
                 { key: 'reference', header: 'Reference', render: (r) => r.reference || '—' },
                 { key: 'amount', header: 'Amount', className: 'text-right tabular-nums font-medium', render: (r) => fmtMoney(r.amount) },
                 { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
+                { key: '_pdf', header: '', className: 'text-right', render: (r) => <a className="btn-secondary btn-sm" href={api.docUrl('receipt', r.id)} target="_blank" rel="noreferrer">Receipt</a> },
                 ...(can('payments.manage') ? [{
                   key: '_a',
                   header: '',

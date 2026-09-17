@@ -12,6 +12,7 @@ import {
 } from '../components/ui';
 import { fmtDate, fmtDateTime, fmtMoney, fmtPercent, fmtRelative } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
+import { ReportSummaryCard } from '../components/AIWidgets';
 
 // =========================================================================
 // Users
@@ -403,9 +404,12 @@ export function Settings() {
         title="Settings"
         subtitle="Institution details and system-wide rules."
         actions={can('settings.manage') && (
+          <>
+          <Link to="/settings/integrations" className="btn-secondary">Payments, SMS & AI</Link>
           <button type="button" className="btn-primary" onClick={save} disabled={busy}>
             {busy && <Spinner className="h-4 w-4" />} Save settings
           </button>
+          </>
         )}
       />
 
@@ -541,6 +545,7 @@ export function Reports() {
   return (
     <>
       <PageHeader title="Reports & analytics" subtitle="Enrolment, collections, spending, attendance and results across the institution." />
+      <ReportSummaryCard />
 
       <div className="mb-4 flex gap-1 overflow-x-auto border-b border-ink-200 dark:border-ink-800">
         {TABS.map((t) => (

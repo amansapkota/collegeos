@@ -10,6 +10,7 @@ import {
 } from '../components/ui';
 import { fmtDate, fmtDateTime, fmtRelative, fmtTime, DAY_NAMES, initials } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
+import { useWard } from '../context/WardContext';
 
 const opts = (rows) => (rows || []).map((r) => ({ value: r.id, label: r.name }));
 const PRIORITY_TONE = { normal: 'gray', important: 'amber', urgent: 'red' };
@@ -174,6 +175,7 @@ export function Notices() {
           <div className="flex flex-wrap gap-4 sm:col-span-2">
             <Checkbox label="Pin to the top" checked={!!form.is_pinned} onChange={set('is_pinned')} />
             <Checkbox label="Also send by email" checked={!!form.send_email} onChange={set('send_email')} />
+            <Checkbox label="Also send by SMS" checked={!!form.send_sms} onChange={set('send_sms')} />
             <Checkbox
               label="Save as draft"
               checked={form.status === 'draft'}
@@ -583,7 +585,8 @@ export function Calendar() {
 // =========================================================================
 
 export function Timetable() {
-  const { data, loading, error, refetch } = useFetch('/dashboard/timetable');
+  const { wardQuery, wardId } = useWard();
+  const { data, loading, error, refetch } = useFetch('/dashboard/timetable', wardQuery, [wardId]);
   const today = new Date().getDay();
 
   return (

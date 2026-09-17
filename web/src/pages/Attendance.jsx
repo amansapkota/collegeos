@@ -8,6 +8,7 @@ import {
 } from '../components/ui';
 import { fmtDate, fmtPercent, todayISO, percentTone, initials } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
+import { useWard } from '../context/WardContext';
 
 const STATUSES = [
   { value: 'present', label: 'Present', tone: 'green', key: 'P' },
@@ -198,12 +199,14 @@ export default function Attendance() {
   const period = params.get('period') || '';
   const [view, setView] = useState(can('attendance.manage') ? 'register' : 'mine');
 
-  const classes = useFetch('/offerings', {
+  // Only staff pick a class here; students and parents never need the list.
+  const classes = useFetch(can('attendance.manage', 'attendance.report') ? '/offerings' : null, {
     mine: can('offerings.manage') ? undefined : 'true',
     limit: 200,
     current_term: 'true',
   });
-  const myAttendance = useFetch(view === 'mine' ? '/attendance/student' : null);
+  const { wardQuery, wardId } = useWard();
+  const myAttendance = useFetch(view === 'mine' ? '/attendance/student' : null, wardQuery, [wardId]);
   const report = useFetch(view === 'report' && offeringId ? '/attendance/report' : null,
     { offering_id: offeringId }, [offeringId]);
 

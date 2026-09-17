@@ -6,6 +6,7 @@ import { visibleNav, flatNav } from '../lib/nav';
 import { initials, fmtRelative } from '../lib/format';
 import api from '../lib/api';
 import { Spinner } from './ui';
+import { useWard } from '../context/WardContext';
 
 function Logo({ branding, compact }) {
   const [broken, setBroken] = useState(false);
@@ -30,6 +31,27 @@ function Logo({ branding, compact }) {
       </span>
       {!compact && <span className="truncate text-sm font-semibold text-white">{name}</span>}
     </span>
+  );
+}
+
+function WardSwitcher() {
+  const { wards, wardId, setWardId } = useWard();
+  if (!wards || wards.length === 0) return null;
+  if (wards.length === 1) {
+    return <span className="hidden truncate text-xs text-ink-500 sm:inline">Viewing {wards[0].full_name}</span>;
+  }
+  return (
+    <label className="flex items-center gap-2 text-xs text-ink-500">
+      <span className="hidden sm:inline">Viewing</span>
+      <select
+        value={wardId || ''}
+        onChange={(e) => setWardId(Number(e.target.value))}
+        className="input w-auto py-1.5 text-sm"
+        aria-label="Choose which child to view"
+      >
+        {wards.map((w) => <option key={w.id} value={w.id}>{w.full_name}</option>)}
+      </select>
+    </label>
   );
 }
 
@@ -313,6 +335,7 @@ export default function Layout() {
         </button>
 
         <div className="flex-1" />
+        <WardSwitcher />
         <ThemeToggle />
         <NotificationBell />
       </header>

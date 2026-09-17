@@ -9,6 +9,7 @@ import {
 } from '../components/ui';
 import { fmtDate, fmtTime, fmtPercent, fmtNumber } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
+import { useWard } from '../context/WardContext';
 
 const opts = (rows) => (rows || []).map((r) => ({ value: r.id, label: r.name }));
 
@@ -459,7 +460,9 @@ export function Results() {
   const isStudent = hasRole('student', 'guardian');
 
   const [termId, setTermId] = useState('');
-  const transcript = useFetch(isStudent ? '/exams/results/transcript' : null);
+  const { wardQuery, wardId } = useWard();
+  const transcript = useFetch(isStudent ? '/exams/results/transcript' : null, wardQuery, [wardId]);
+  const [notifySms, setNotifySms] = useState(false);
   const termGrid = useFetch(!isStudent && termId ? '/exams/results/term' : null, { term_id: termId }, [termId]);
   const [busy, setBusy] = useState(null);
 
@@ -470,7 +473,7 @@ export function Results() {
         const res = await api.post('/exams/results/process', { term_id: termId });
         toast.success(`${res.results} course results and ${res.students} GPAs recalculated`);
       } else {
-        const res = await api.post('/exams/results/publish', { term_id: termId, send_email: false });
+        const res = await api.post('/exams/results/publish', { term_id: termId, send_email: false, send_sms: notifySms });
         toast.success(`Published — ${res.notified} student(s) notified`);
       }
       termGrid.refetch();
@@ -485,7 +488,13 @@ export function Results() {
     const t = transcript.data;
     return (
       <>
-        <PageHeader title="Results" subtitle="Your grades term by term, and your cumulative standing." />
+        <PageHeader
+          title="Results"
+          subtitle="Grades term by term, and cumulative standing."
+          actions={t && t.student && t.terms.length > 0 && (
+            <a className="btn-secondary" href={api.docUrl('transcript', t.student.id)} target="_blank" rel="noreferrer">Download transcript (PDF)</a>
+          )}
+        />
 
         {transcript.loading && <Loading rows={6} />}
         {transcript.error && <ErrorState error={transcript.error} onRetry={transcript.refetch} />}
@@ -559,6 +568,9 @@ export function Results() {
             <button type="button" className="btn-secondary" onClick={() => run('process')} disabled={!termId || busy}>
               {busy === 'process' && <Spinner className="h-4 w-4" />} Recalculate
             </button>
+          )}
+          {can('results.publish') && (
+            <Checkbox label="Also text students and guardians" checked={notifySms} onChange={(e) => setNotifySms(e.target.checked)} />
           )}
           {can('results.publish') && (
             <button type="button" className="btn-primary" onClick={() => run('publish')} disabled={!termId || busy}>
