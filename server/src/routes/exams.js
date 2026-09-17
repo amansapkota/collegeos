@@ -12,6 +12,8 @@ const { assertCanTeach, resolveStudent } = require('../utils/scope');
 const grading = require('../services/grading');
 const notify = require('../services/notify');
 const mail = require('../services/mail');
+const sms = require('../services/sms');
+const settings = require('../services/settings');
 
 const router = express.Router();
 
@@ -342,6 +344,19 @@ router.post('/results/publish', can('results.publish'), asyncHandler(async (req,
     body: `Your results for ${term.name} are now available.`,
     link: '/results',
   }).catch(() => {});
+
+  if (req.body.send_sms) {
+    const institution = await settings.get('institution.short_name', 'College');
+    (async () => {
+      for (const s of students) {
+        const st = await db.one('SELECT id FROM students WHERE user_id = ?', [s.user_id]);
+        if (!st) continue;
+        await sms.sendMany(await sms.studentContacts(st.id),
+          `${institution}: results for ${term.name} are published. ${s.full_name} can view them in the student portal.`,
+          { template: 'result_published' });
+      }
+    })().catch(() => {});
+  }
 
   if (req.body.send_email) {
     for (const s of students) {

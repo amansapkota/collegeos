@@ -8,6 +8,8 @@ const { audit } = require('../middleware/audit');
 const { ApiError, asyncHandler, paginate } = require('../utils/http');
 const { V } = require('../utils/validate');
 const mail = require('../services/mail');
+const settings = require('../services/settings');
+const sms = require('../services/sms');
 
 const router = express.Router();
 
@@ -18,11 +20,18 @@ const router = express.Router();
 router.get('/settings', can('settings.view'), asyncHandler(async (req, res) => {
   const rows = await db.query('SELECT * FROM settings ORDER BY `group`, `key`');
   const out = {};
+  const secrets = {};
   for (const r of rows) {
+    // Credentials never leave the server; the screen only learns whether one is set.
+    if (settings.isSecret(r.key)) {
+      secrets[r.key] = r.value !== null && r.value !== '' && r.value !== '""';
+      continue;
+    }
     let value = r.value;
     if (typeof value === 'string') { try { value = JSON.parse(value); } catch (e) { /* keep raw */ } }
     (out[r.group] = out[r.group] || {})[r.key] = value;
   }
+  out._secrets = secrets;
   res.json(out);
 }));
 
@@ -30,15 +39,17 @@ router.put('/settings', can('settings.manage'), asyncHandler(async (req, res) =>
   const updates = req.body && typeof req.body === 'object' ? req.body : null;
   if (!updates || !Object.keys(updates).length) throw ApiError.unprocessable('Nothing to save');
 
+  const changed = [];
   for (const [key, value] of Object.entries(updates)) {
-    const group = String(key).split('.')[0] || 'general';
-    await db.exec(
-      'INSERT INTO settings (`key`, `group`, value) VALUES (?,?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
-      [String(key).slice(0, 100), group.slice(0, 60), JSON.stringify(value)],
-    );
+    if (!/^[a-z0-9_.]{2,100}$/i.test(key)) throw ApiError.unprocessable(`Invalid setting name: ${key}`);
+    // An empty secret field means "leave it as it is", so saving the page
+    // without retyping every key does not wipe them. `null` clears one.
+    if (settings.isSecret(key) && value === '') continue;
+    await settings.set(key, value);
+    changed.push(settings.isSecret(key) ? `${key} (secret)` : key);
   }
-  await audit(req, 'settings.update', 'settings', null, { keys: Object.keys(updates) });
-  res.json({ ok: true });
+  await audit(req, 'settings.update', 'settings', null, { keys: changed });
+  res.json({ ok: true, changed: changed.length });
 }));
 
 // Public-facing branding, needed by the sign-in page before anyone is signed
@@ -82,6 +93,38 @@ router.post('/settings/test-mail', can('settings.manage'), asyncHandler(async (r
   });
   if (!result.ok) throw ApiError.unprocessable(`Sending failed: ${result.reason}`);
   res.json({ ok: true, message: `Test email sent to ${to}` });
+}));
+
+router.post('/settings/test-sms', can('settings.manage'), asyncHandler(async (req, res) => {
+  const to = V.str(req.body.to, { field: 'Phone number', required: true, max: 20 });
+  if (!sms.normalisePhone(to)) throw ApiError.unprocessable('Enter a 10-digit Nepali mobile number, e.g. 98XXXXXXXX');
+  const cfg = await sms.config();
+  if (!cfg.enabled || !cfg.token) throw ApiError.unprocessable('Turn SMS on and save a provider token first');
+  const name = await settings.get('institution.name', 'Astra College');
+  const result = await sms.send(to, `${name}: test message from the college portal. SMS is working.`, { template: 'test' });
+  if (!result.ok) throw ApiError.unprocessable(`The SMS gateway rejected the message: ${result.reason}`);
+  res.json({ ok: true, message: `Test SMS sent to ${sms.normalisePhone(to)}` });
+}));
+
+router.get('/settings/sms-log', can('settings.view'), asyncHandler(async (req, res) => {
+  const { page, limit, offset } = paginate(req);
+  const rows = await db.query(`SELECT * FROM sms_log ORDER BY id DESC LIMIT ${limit} OFFSET ${offset}`);
+  const count = await db.one('SELECT COUNT(*) AS total FROM sms_log');
+  res.json({ data: rows, page, limit, total: Number(count.total) });
+}));
+
+router.get('/settings/ai-usage', can('settings.view'), asyncHandler(async (req, res) => {
+  const [byDay, byFeature] = await Promise.all([
+    db.query(`SELECT DATE(created_at) AS day, COUNT(*) AS requests,
+                     COALESCE(SUM(input_tokens),0) AS input_tokens, COALESCE(SUM(output_tokens),0) AS output_tokens,
+                     SUM(status <> 'ok') AS failed
+                FROM ai_usage WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
+               GROUP BY DATE(created_at) ORDER BY day DESC`),
+    db.query(`SELECT feature, COUNT(*) AS requests, COALESCE(SUM(output_tokens),0) AS output_tokens
+                FROM ai_usage WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
+               GROUP BY feature ORDER BY requests DESC`),
+  ]);
+  res.json({ byDay, byFeature });
 }));
 
 router.get('/settings/mail-log', can('settings.view'), asyncHandler(async (req, res) => {

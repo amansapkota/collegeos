@@ -94,8 +94,12 @@ app.get('/api/branding', asyncHandler(async (req, res) => {
 
 app.use('/api/auth', require('./routes/auth'));
 
+// Payment gateways redirect the browser here with no session header.
+app.use('/api/pay', require('./routes/pay').publicRouter);
+
 // Uploaded files carry their own cookie-based check, so this sits outside the
 // bearer-token router in order to work from <img> and download links.
+app.use('/api/files/doc', require('./routes/docs'));
 app.use('/api/files', require('./routes/files'));
 
 // --- Authenticated API -----------------------------------------------------
@@ -116,6 +120,10 @@ api.use('/hr', require('./routes/hr'));
 api.use('/library', require('./routes/library'));
 api.use('/comms', require('./routes/comms'));
 api.use('/admin', require('./routes/admin'));
+api.use('/pay', require('./routes/pay').router);
+api.use('/push', require('./routes/push'));
+api.use('/ai', require('./routes/ai'));
+api.use('/insights', require('./routes/insights'));
 
 app.use('/api', api);
 
@@ -130,6 +138,10 @@ if (fs.existsSync(WEB_DIR)) {
     immutable: true,
     maxAge: '1y',
   }));
+  app.get('/sw.js', (req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(WEB_DIR, 'sw.js'));
+  });
   app.use(express.static(WEB_DIR, { index: false, maxAge: '1h' }));
 
   app.get('*', (req, res, next) => {

@@ -47,6 +47,7 @@ const MODULES = {
   reports: ['view'],
   settings: ['view', 'manage'],
   audit: ['view'],
+  ai: ['use'],
 };
 
 const ROLES = [
@@ -76,7 +77,7 @@ const ROLE_PERMS = {
     'leave.view', 'leave.manage', 'leave.apply',
     'library.view', 'notices.*', 'messages.*', 'calendar.*',
     'complaints.*', 'documents.*', 'internships.*', 'reports.view',
-    'settings.view', 'audit.view',
+    'settings.view', 'audit.view', 'ai.use',
   ],
   hod: [
     'dashboard.view', 'students.view', 'staff.view',
@@ -86,7 +87,7 @@ const ROLE_PERMS = {
     'exams.view', 'marks.view', 'marks.manage', 'results.view',
     'leave.view', 'leave.manage', 'leave.apply',
     'notices.view', 'notices.manage', 'messages.*', 'calendar.view',
-    'complaints.view', 'internships.*', 'reports.view',
+    'complaints.view', 'internships.*', 'reports.view', 'ai.use',
   ],
   faculty: [
     'dashboard.view', 'students.view', 'academics.view', 'offerings.view', 'enrollment.view',
@@ -95,13 +96,13 @@ const ROLE_PERMS = {
     'exams.view', 'marks.view', 'marks.manage', 'results.view',
     'leave.view', 'leave.apply', 'library.view',
     'notices.view', 'notices.manage', 'messages.*', 'calendar.view',
-    'documents.view', 'internships.view', 'reports.view',
+    'documents.view', 'internships.view', 'reports.view', 'ai.use',
   ],
   exam_officer: [
     'dashboard.view', 'students.view', 'offerings.view', 'academics.view',
     'exams.*', 'marks.*', 'results.*', 'questions.*', 'quizzes.view',
     'notices.view', 'notices.manage', 'calendar.view', 'calendar.manage',
-    'documents.*', 'reports.view', 'messages.*',
+    'documents.*', 'reports.view', 'messages.*', 'ai.use',
   ],
   accountant: [
     'dashboard.view', 'students.view', 'fees.*', 'invoices.*', 'payments.*',
@@ -122,10 +123,10 @@ const ROLE_PERMS = {
     'results.view', 'invoices.view', 'payments.view', 'library.view',
     'notices.view', 'messages.view', 'messages.send', 'calendar.view',
     'complaints.submit', 'complaints.view', 'documents.view',
-    'leave.apply', 'leave.view', 'internships.view',
+    'leave.apply', 'leave.view', 'internships.view', 'ai.use',
   ],
   guardian: [
-    'dashboard.view', 'attendance.view', 'results.view', 'invoices.view',
+    'dashboard.view', 'timetable.view', 'attendance.view', 'results.view', 'invoices.view',
     'payments.view', 'notices.view', 'messages.view', 'messages.send',
     'calendar.view', 'complaints.submit', 'complaints.view',
   ],
@@ -455,6 +456,34 @@ async function seedDemo() {
   return true;
 }
 
+// A parent with two children in the college, to exercise the guardian portal
+// and its ward switcher. Idempotent: skipped once the login exists.
+async function seedDemoGuardian() {
+  if (await db.one("SELECT id FROM users WHERE username = 'sita.guardian'")) return false;
+  const kids = await db.query(
+    `SELECT s.id FROM students s JOIN users u ON u.id = s.user_id
+      WHERE u.username IN ('aarati01','bibek02') ORDER BY u.username`,
+  );
+  if (kids.length < 2) return false;
+
+  const hash = await bcrypt.hash('Guardian@123', 11);
+  const u = await db.exec(
+    `INSERT INTO users (username, email, password_hash, full_name, phone, status)
+     VALUES ('sita.guardian','sita.guardian@example.com',?,'Sita Thapa','9800000099','active')`, [hash],
+  );
+  const role = await db.one("SELECT id FROM roles WHERE slug = 'guardian'");
+  await db.exec('INSERT IGNORE INTO user_roles (user_id, role_id) VALUES (?,?)', [u.insertId, role.id]);
+  const g = await db.exec(
+    "INSERT INTO guardians (user_id, full_name, relation, phone, email) VALUES (?, 'Sita Thapa', 'mother', '9800000099', 'sita.guardian@example.com')",
+    [u.insertId],
+  );
+  for (let i = 0; i < kids.length; i += 1) {
+    await db.exec('INSERT IGNORE INTO student_guardians (student_id, guardian_id, is_primary) VALUES (?,?,?)',
+      [kids[i].id, g.insertId, i === 0 ? 1 : 0]);
+  }
+  return true;
+}
+
 async function main() {
   console.log('seed: writing permission catalogue...');
   const count = await upsertPermissions();
@@ -483,6 +512,8 @@ async function main() {
 
   if (WANT_DEMO) {
     const made = await seedDemo();
+    const guardian = await seedDemoGuardian();
+    if (guardian) console.log('seed: demo guardian "sita.guardian" linked to two students');
     console.log(made
       ? 'seed: demo department, programme, class, faculty and 8 students created'
       : 'seed: demo data skipped (departments already exist)');

@@ -12,10 +12,16 @@ const { can } = require('../middleware/rbac');
 const { audit } = require('../middleware/audit');
 const { ApiError, asyncHandler, paginate } = require('../utils/http');
 const { V, buildUpdate } = require('../utils/validate');
+const fs = require('fs');
 const { makeUploader, relPath, IMAGE_TYPES } = require('../middleware/upload');
+const csv = require('../utils/csv');
+const {
+  parseAdmission, createStudent, uniqueUsername: uniqueStudentUsername, tempPassword: studentTempPassword,
+} = require('../services/students');
 
 const router = express.Router();
 const avatarUpload = makeUploader('avatars', { allow: IMAGE_TYPES, maxMb: 4 });
+const importUpload = makeUploader('imports', { allow: ['text/csv', 'application/vnd.ms-excel', 'text/plain', 'application/octet-stream'], maxMb: 5 });
 
 const tempPassword = () => `${crypto.randomBytes(5).toString('base64url')}A1!`;
 
@@ -119,82 +125,180 @@ router.get('/students/:id', can('students.view'), asyncHandler(async (req, res) 
 
 router.post('/students', can('students.manage'), asyncHandler(async (req, res) => {
   const b = req.body;
-  const fullName = V.str(b.full_name, { field: 'Full name', required: true, max: 150 });
-  const email = V.email(b.email, { field: 'Email', required: true });
-  const admissionNo = V.str(b.admission_no, { field: 'Admission number', required: true, max: 50 });
+  const a = parseAdmission(b);
 
-  const dupe = await db.one('SELECT id FROM users WHERE email = ?', [email]);
-  if (dupe) throw ApiError.conflict('Another account already uses that email address');
+  if (await db.one('SELECT id FROM users WHERE email = ?', [a.email])) {
+    throw ApiError.conflict('Another account already uses that email address');
+  }
 
-  const username = V.str(b.username, { field: 'Username', max: 80 }) || await uniqueUsername(fullName, 'student');
-  const password = V.str(b.password, { field: 'Password', min: 8, max: 200 }) || tempPassword();
-  const hash = await bcrypt.hash(password, 11);
+  const username = a.username || await uniqueStudentUsername(a.full_name);
+  const password = a.password || studentTempPassword();
+  const created = await db.tx((t) => createStudent(t, a, { username, password }));
 
-  const studentId = await db.tx(async (t) => {
-    const u = await t.exec(
-      `INSERT INTO users (username, email, password_hash, full_name, phone, campus_id, status, must_change_password)
-       VALUES (?,?,?,?,?,?, 'active', 1)`,
-      [username, email, hash, fullName, V.str(b.phone, { field: 'Phone', max: 40 }),
-        V.int(b.campus_id, { field: 'Campus' })],
-    );
-    await assignRole(t.exec, u.insertId, 'student');
-
-    const s = await t.exec(
-      `INSERT INTO students
-        (user_id, admission_no, roll_no, registration_no, symbol_no, program_id, batch_id, section_id,
-         current_term, admission_date, dob, gender, blood_group, nationality, religion,
-         address_current, address_permanent, emergency_contact, previous_school, status, notes)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      [u.insertId, admissionNo,
-        V.str(b.roll_no, { field: 'Roll number', max: 50 }),
-        V.str(b.registration_no, { field: 'Registration number', max: 60 }),
-        V.str(b.symbol_no, { field: 'Symbol number', max: 60 }),
-        V.int(b.program_id, { field: 'Programme' }),
-        V.int(b.batch_id, { field: 'Batch' }),
-        V.int(b.section_id, { field: 'Section' }),
-        V.int(b.current_term, { field: 'Current term', min: 1, max: 24 }) || 1,
-        V.date(b.admission_date, { field: 'Admission date' }),
-        V.date(b.dob, { field: 'Date of birth' }),
-        V.enum_(b.gender, ['male', 'female', 'other'], { field: 'Gender' }),
-        V.str(b.blood_group, { field: 'Blood group', max: 10 }),
-        V.str(b.nationality, { field: 'Nationality', max: 60 }),
-        V.str(b.religion, { field: 'Religion', max: 60 }),
-        V.str(b.address_current, { field: 'Current address', max: 255 }),
-        V.str(b.address_permanent, { field: 'Permanent address', max: 255 }),
-        V.str(b.emergency_contact, { field: 'Emergency contact', max: 120 }),
-        V.str(b.previous_school, { field: 'Previous school', max: 190 }),
-        V.enum_(b.status, ['active', 'graduated', 'dropped', 'suspended', 'transferred'],
-          { field: 'Status', fallback: 'active' }),
-        V.str(b.notes, { field: 'Notes' })],
-    );
-
-    // An inline guardian saves the office a second screen during admission.
-    if (b.guardian_name) {
-      const g = await t.exec(
-        'INSERT INTO guardians (full_name, relation, phone, email, occupation, address) VALUES (?,?,?,?,?,?)',
-        [V.str(b.guardian_name, { field: 'Guardian name', max: 150 }),
-          V.str(b.guardian_relation, { field: 'Relation', max: 40 }) || 'guardian',
-          V.str(b.guardian_phone, { field: 'Guardian phone', max: 40 }),
-          V.email(b.guardian_email, { field: 'Guardian email' }),
-          V.str(b.guardian_occupation, { field: 'Occupation', max: 120 }),
-          V.str(b.guardian_address, { field: 'Guardian address', max: 255 })],
-      );
-      await t.exec('INSERT INTO student_guardians (student_id, guardian_id, is_primary) VALUES (?,?,1)',
-        [s.insertId, g.insertId]);
-    }
-
-    return s.insertId;
-  });
-
-  await audit(req, 'student.admit', 'student', studentId, { admissionNo, fullName });
+  await audit(req, 'student.admit', 'student', created.studentId, { admissionNo: a.admission_no, fullName: a.full_name });
 
   if (b.send_welcome_email !== false) {
-    mail.templates.welcome({ to: email, name: fullName, username, password, portal: 'Student' })
+    mail.templates.welcome({ to: a.email, name: a.full_name, username, password, portal: 'Student' })
       .catch(() => {});
   }
 
-  const created = await db.one(`SELECT ${STUDENT_COLUMNS} ${STUDENT_FROM} WHERE s.id = ?`, [studentId]);
-  res.status(201).json({ ...created, generatedPassword: b.password ? undefined : password });
+  const row = await db.one(`SELECT ${STUDENT_COLUMNS} ${STUDENT_FROM} WHERE s.id = ?`, [created.studentId]);
+  res.status(201).json({ ...row, generatedPassword: a.password ? undefined : password });
+}));
+
+// --- Bulk import -------------------------------------------------------------
+
+const IMPORT_COLUMNS = [
+  'full_name', 'email', 'admission_no', 'roll_no', 'phone', 'gender', 'dob', 'admission_date',
+  'program_code', 'batch_name', 'section_name', 'current_term', 'registration_no', 'address_current',
+  'guardian_name', 'guardian_relation', 'guardian_phone', 'guardian_email',
+];
+
+router.get('/students/import/template', can('students.manage'), (req, res) => {
+  const sample = ['Sita Thapa', 'sita.thapa@example.edu.np', '2026-0101', '1', '9800000000', 'female', '2007-04-12',
+    '2026-07-15', 'BSCCSIT', '2026 Intake', 'A', '1', '', 'Kathmandu', 'Hari Thapa', 'father', '9811111111', ''];
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="student-import-template.csv"');
+  res.send(`\uFEFF${csv.stringify([IMPORT_COLUMNS, sample])}\r\n`);
+});
+
+const placeholders = (list) => (list.length ? list.map(() => '?').join(',') : 'NULL');
+
+// Two steps with one endpoint: `commit=false` validates every row and reports
+// problems without writing anything; `commit=true` re-validates and creates
+// the valid rows, each in its own transaction so one bad row cannot undo the
+// others. Codes (programme, batch, section) are resolved to ids here so the
+// office can fill the sheet without knowing internal ids.
+router.post('/students/import', can('students.manage'), importUpload.single('file'), asyncHandler(async (req, res) => {
+  const commit = req.body.commit === true || req.body.commit === 'true';
+  let text = typeof req.body.csv === 'string' ? req.body.csv : null;
+  if (req.file) {
+    try {
+      text = await fs.promises.readFile(req.file.path, 'utf8');
+    } finally {
+      fs.promises.unlink(req.file.path).catch(() => {});
+    }
+  }
+  if (!text) throw ApiError.badRequest('Upload a CSV file');
+
+  const { headers, records } = csv.toObjects(text);
+  const missing = ['full_name', 'email', 'admission_no'].filter((h) => !headers.includes(h));
+  if (missing.length) {
+    throw ApiError.unprocessable(`The file is missing required column(s): ${missing.join(', ')}. Download the template to see the expected columns.`);
+  }
+  if (!records.length) throw ApiError.unprocessable('The file has no data rows');
+  if (records.length > 2000) throw ApiError.unprocessable('Import at most 2000 students per file');
+
+  const [programs, batches, sections] = await Promise.all([
+    db.query('SELECT id, code, name FROM programs'),
+    db.query('SELECT id, program_id, name FROM batches'),
+    db.query('SELECT id, batch_id, name FROM sections'),
+  ]);
+  const norm = (v) => String(v || '').trim().toLowerCase();
+
+  const emailsInFile = new Map();
+  const admissionsInFile = new Map();
+  records.forEach((r, i) => {
+    const e = norm(r.email);
+    const a = norm(r.admission_no);
+    if (e) emailsInFile.set(e, (emailsInFile.get(e) || []).concat(i));
+    if (a) admissionsInFile.set(a, (admissionsInFile.get(a) || []).concat(i));
+  });
+
+  const emailKeys = [...emailsInFile.keys()];
+  const admissionKeys = [...admissionsInFile.keys()];
+  const existingEmails = new Set((await db.query(
+    `SELECT LOWER(email) AS e FROM users WHERE LOWER(email) IN (${placeholders(emailKeys)})`, emailKeys,
+  )).map((r) => r.e));
+  const existingAdmissions = new Set((await db.query(
+    `SELECT LOWER(admission_no) AS a FROM students WHERE LOWER(admission_no) IN (${placeholders(admissionKeys)})`, admissionKeys,
+  )).map((r) => r.a));
+
+  const rows = records.map((r, i) => {
+    const errors = [];
+    const program = r.program_code ? programs.find((p) => norm(p.code) === norm(r.program_code)) : null;
+    if (r.program_code && !program) errors.push(`Unknown programme code "${r.program_code}"`);
+    if (r.batch_name && !r.program_code) errors.push('A batch needs a programme code');
+    const batch = r.batch_name && program
+      ? batches.find((b) => b.program_id === program.id && norm(b.name) === norm(r.batch_name)) : null;
+    if (r.batch_name && program && !batch) errors.push(`No batch "${r.batch_name}" in ${program.code}`);
+    if (r.section_name && !r.batch_name) errors.push('A section needs a batch name');
+    const section = r.section_name && batch
+      ? sections.find((x) => x.batch_id === batch.id && norm(x.name) === norm(r.section_name)) : null;
+    if (r.section_name && batch && !section) errors.push(`No section "${r.section_name}" in ${batch.name}`);
+
+    let admission = null;
+    try {
+      admission = parseAdmission({
+        ...r,
+        program_id: program ? program.id : undefined,
+        batch_id: batch ? batch.id : undefined,
+        section_id: section ? section.id : undefined,
+      });
+    } catch (err) {
+      errors.push(err.message);
+    }
+
+    const e = norm(r.email);
+    const a = norm(r.admission_no);
+    if (e && existingEmails.has(e)) errors.push('Email already belongs to an account');
+    if (e && emailsInFile.get(e).length > 1) errors.push(`Email repeated on rows ${emailsInFile.get(e).map((x) => x + 2).join(', ')}`);
+    if (a && existingAdmissions.has(a)) errors.push('Admission number already exists');
+    if (a && admissionsInFile.get(a).length > 1) errors.push(`Admission number repeated on rows ${admissionsInFile.get(a).map((x) => x + 2).join(', ')}`);
+
+    return { row: i + 2, full_name: r.full_name, email: r.email, admission_no: r.admission_no, errors, admission };
+  });
+
+  const valid = rows.filter((r) => !r.errors.length);
+  if (!commit) {
+    return res.json({
+      committed: false,
+      total: rows.length,
+      valid: valid.length,
+      invalid: rows.length - valid.length,
+      rows: rows.map(({ admission, ...rest }) => rest),
+    });
+  }
+
+  const reserved = new Set();
+  const created = [];
+  const failed = [];
+  for (const r of valid) {
+    try {
+      const username = await uniqueStudentUsername(r.admission.full_name, reserved);
+      const password = studentTempPassword();
+      const out = await db.tx((t) => createStudent(t, r.admission, { username, password }));
+      created.push({
+        row: r.row, full_name: r.full_name, email: r.email, admission_no: r.admission_no,
+        username, password, student_id: out.studentId,
+      });
+    } catch (err) {
+      failed.push({ row: r.row, full_name: r.full_name, error: err.code === 'ER_DUP_ENTRY' ? 'Duplicate email or admission number' : err.message });
+    }
+  }
+
+  await audit(req, 'student.import', 'student', null, { created: created.length, failed: failed.length, skipped: rows.length - valid.length });
+
+  // Welcome emails go out in the background, one at a time.
+  if (req.body.send_welcome_email === true || req.body.send_welcome_email === 'true') {
+    (async () => {
+      for (const c of created) {
+        await mail.templates.welcome({ to: c.email, name: c.full_name, username: c.username, password: c.password, portal: 'Student' }).catch(() => {});
+      }
+    })();
+  }
+
+  // Passwords are returned once so the office can download a credentials
+  // sheet; they are not stored anywhere readable.
+  return res.json({
+    committed: true,
+    total: rows.length,
+    created: created.length,
+    failed: failed.length,
+    skipped: rows.length - valid.length,
+    credentials: created,
+    failures: failed,
+  });
 }));
 
 router.put('/students/:id', can('students.manage'), asyncHandler(async (req, res) => {
@@ -281,6 +385,23 @@ router.post('/students/:id/guardians', can('students.manage'), asyncHandler(asyn
 
   await audit(req, 'student.guardian_linked', 'student', student.id, { guardianId });
   res.status(201).json(await db.one('SELECT * FROM guardians WHERE id = ?', [guardianId]));
+}));
+
+// The children a signed-in guardian may view, for the portal's ward switcher.
+router.get('/my-wards', asyncHandler(async (req, res) => {
+  if (!req.roles.includes('guardian')) return res.json([]);
+  const rows = await db.query(
+    `SELECT s.id, s.admission_no, u.full_name, p.name AS program_name, sec.name AS section_name, sg.is_primary
+       FROM guardians g
+       JOIN student_guardians sg ON sg.guardian_id = g.id
+       JOIN students s ON s.id = sg.student_id
+       JOIN users u ON u.id = s.user_id
+       LEFT JOIN programs p ON p.id = s.program_id
+       LEFT JOIN sections sec ON sec.id = s.section_id
+      WHERE g.user_id = ?
+      ORDER BY sg.is_primary DESC, u.full_name`, [req.user.id],
+  );
+  return res.json(rows);
 }));
 
 // Gives a guardian their own login, linked to the students already attached.

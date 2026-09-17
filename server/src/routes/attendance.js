@@ -8,6 +8,8 @@ const { audit } = require('../middleware/audit');
 const { ApiError, asyncHandler, paginate } = require('../utils/http');
 const { V } = require('../utils/validate');
 const { assertCanTeach, resolveStudent } = require('../utils/scope');
+const sms = require('../services/sms');
+const settings = require('../services/settings');
 
 const router = express.Router();
 const STATUSES = ['present', 'absent', 'late', 'excused'];
@@ -65,6 +67,14 @@ router.post('/sheet', can('attendance.manage'), asyncHandler(async (req, res) =>
   );
   const allowed = new Set(enrolled.map((e) => e.student_id));
 
+  // What was on the register before this save, to detect newly absent students.
+  const previous = new Map((await db.query(
+    `SELECT ar.student_id, ar.status FROM attendance_records ar
+       JOIN attendance_sessions s ON s.id = ar.session_id
+      WHERE s.offering_id = ? AND s.session_date = ? AND ${period ? 's.period = ?' : 's.period IS NULL'}`,
+    period ? [offeringId, date, period] : [offeringId, date],
+  )).map((r) => [r.student_id, r.status]));
+
   const sessionId = await db.tx(async (t) => {
     const existing = await t.one(
       `SELECT id, status FROM attendance_sessions
@@ -106,6 +116,29 @@ router.post('/sheet', can('attendance.manage'), asyncHandler(async (req, res) =>
   });
 
   await audit(req, 'attendance.save', 'offering', offeringId, { date, period, count: records.length });
+
+  // Absence alerts, when enabled: only students newly marked absent for this
+  // register, so saving the same sheet twice does not text parents twice.
+  if (await settings.getBool('sms.absence_alerts', false)) {
+    const newlyAbsent = records
+      .filter((r) => r.status === 'absent' && !(previous.get(Number(r.student_id)) === 'absent'))
+      .map((r) => Number(r.student_id));
+    if (newlyAbsent.length) {
+      (async () => {
+        const course = await db.one(
+          'SELECT c.code, c.title FROM course_offerings co JOIN courses c ON c.id = co.course_id WHERE co.id = ?', [offeringId],
+        );
+        const institution = await settings.get('institution.short_name', 'College');
+        for (const sid of newlyAbsent) {
+          const st = await db.one('SELECT u.full_name FROM students s JOIN users u ON u.id = s.user_id WHERE s.id = ?', [sid]);
+          if (!st || !course) continue;
+          await sms.sendMany(await sms.guardianPhones(sid),
+            `${institution}: ${st.full_name} was marked absent in ${course.code} ${course.title} on ${date}.`,
+            { template: 'absence_alert' });
+        }
+      })().catch((err) => console.error('[attendance] absence alerts failed', err.message));
+    }
+  }
   res.json({ ok: true, session_id: sessionId, saved: records.length });
 }));
 

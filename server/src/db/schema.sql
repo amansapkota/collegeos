@@ -1085,3 +1085,73 @@ CREATE TABLE IF NOT EXISTS internships (
   CONSTRAINT fk_int_stu FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
   CONSTRAINT fk_int_sup FOREIGN KEY (supervisor_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- 13. Online payments, push, SMS, AI usage (v2)
+-- ---------------------------------------------------------------------
+
+-- One row per attempt to pay through a gateway. A payment row is written only
+-- after the gateway confirms server-to-server, never on the browser redirect.
+CREATE TABLE IF NOT EXISTS payment_intents (
+  id               INT AUTO_INCREMENT PRIMARY KEY,
+  transaction_uuid VARCHAR(64)  NOT NULL UNIQUE,
+  gateway          ENUM('esewa','khalti') NOT NULL,
+  invoice_id       INT NOT NULL,
+  student_id       INT NOT NULL,
+  user_id          INT NULL,
+  amount           DECIMAL(12,2) NOT NULL,
+  gateway_ref      VARCHAR(190) NULL,
+  status           ENUM('initiated','completed','failed','cancelled','expired','amount_mismatch') NOT NULL DEFAULT 'initiated',
+  payment_id       INT NULL,
+  last_response    JSON NULL,
+  created_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  completed_at     DATETIME NULL,
+  CONSTRAINT fk_pi_inv FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE CASCADE,
+  CONSTRAINT fk_pi_stu FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
+  CONSTRAINT fk_pi_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_pi_pay FOREIGN KEY (payment_id) REFERENCES payments(id) ON DELETE SET NULL,
+  INDEX idx_pi_status (status, created_at),
+  INDEX idx_pi_ref (gateway, gateway_ref)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  user_id     INT NOT NULL,
+  endpoint    VARCHAR(700) NOT NULL,
+  endpoint_hash CHAR(64) NOT NULL UNIQUE,
+  p256dh      VARCHAR(255) NOT NULL,
+  auth        VARCHAR(255) NOT NULL,
+  user_agent  VARCHAR(255) NULL,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_used_at DATETIME NULL,
+  CONSTRAINT fk_push_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_push_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS sms_log (
+  id           BIGINT AUTO_INCREMENT PRIMARY KEY,
+  to_phone     VARCHAR(40) NOT NULL,
+  message      TEXT NOT NULL,
+  provider     VARCHAR(40) NULL,
+  template     VARCHAR(80) NULL,
+  status       ENUM('sent','failed','skipped') NOT NULL,
+  error        VARCHAR(500) NULL,
+  provider_ref VARCHAR(190) NULL,
+  created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_sms_created (created_at),
+  INDEX idx_sms_status (status, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS ai_usage (
+  id            BIGINT AUTO_INCREMENT PRIMARY KEY,
+  user_id       INT NULL,
+  feature       VARCHAR(60) NOT NULL,
+  model         VARCHAR(80) NULL,
+  input_tokens  INT NULL,
+  output_tokens INT NULL,
+  status        ENUM('ok','refused','error') NOT NULL DEFAULT 'ok',
+  error         VARCHAR(500) NULL,
+  created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_ai_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+  INDEX idx_ai_user_day (user_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -12,60 +12,14 @@ const { crudRouter } = require('./_crud');
 const { resolveStudent } = require('../utils/scope');
 const mail = require('../services/mail');
 const notify = require('../services/notify');
+const sms = require('../services/sms');
 
 const router = express.Router();
 
-async function setting(key, fallback) {
-  const row = await db.one('SELECT value FROM settings WHERE `key` = ?', [key]);
-  if (!row || row.value == null) return fallback;
-  try { return typeof row.value === 'string' ? JSON.parse(row.value) : row.value; } catch (e) { return fallback; }
-}
+const settings = require('../services/settings');
+const { nextNumber, refreshInvoice } = require('../services/ledger');
 
-// Document numbers are generated inside the caller's transaction and rely on
-// the UNIQUE index to reject a collision, so two clerks pressing Save at the
-// same instant cannot produce the same receipt number.
-async function nextNumber(t, table, column, prefix) {
-  const year = new Date().getFullYear();
-  const like = `${prefix}-${year}-%`;
-  const row = await t.one(
-    `SELECT ${column} AS n FROM ${table} WHERE ${column} LIKE ? ORDER BY id DESC LIMIT 1`, [like],
-  );
-  const last = row ? parseInt(String(row.n).split('-').pop(), 10) : 0;
-  return `${prefix}-${year}-${String(last + 1).padStart(5, '0')}`;
-}
-
-// Recalculates paid/balance/status from the payment rows that actually exist.
-async function refreshInvoice(t, invoiceId) {
-  const inv = await t.one('SELECT * FROM invoices WHERE id = ?', [invoiceId]);
-  if (!inv) return null;
-
-  const items = await t.one(
-    'SELECT COALESCE(SUM(amount * quantity),0) AS subtotal FROM invoice_items WHERE invoice_id = ?', [invoiceId],
-  );
-  const paidRow = await t.one(
-    "SELECT COALESCE(SUM(amount),0) AS paid FROM payments WHERE invoice_id = ? AND status = 'confirmed'", [invoiceId],
-  );
-
-  const subtotal = Number(items.subtotal);
-  const discount = Number(inv.discount || 0);
-  const total = Math.max(0, subtotal - discount);
-  const paid = Number(paidRow.paid);
-  const balance = Math.round((total - paid) * 100) / 100;
-
-  let status = inv.status;
-  if (status !== 'cancelled' && status !== 'draft') {
-    if (balance <= 0) status = 'paid';
-    else if (paid > 0) status = 'partial';
-    else if (inv.due_date && new Date(inv.due_date) < new Date()) status = 'overdue';
-    else status = 'unpaid';
-  }
-
-  await t.exec(
-    'UPDATE invoices SET subtotal = ?, total = ?, paid = ?, balance = ?, status = ? WHERE id = ?',
-    [subtotal, total, paid, balance, status, invoiceId],
-  );
-  return { subtotal, total, paid, balance, status };
-}
+const setting = (key, fallback) => settings.get(key, fallback);
 
 // --- Reference tables ------------------------------------------------------
 
@@ -537,6 +491,55 @@ router.post('/payments/:id/refund', can('payments.manage'), asyncHandler(async (
   });
   await audit(req, 'payment.refund', 'payment', payment.id, { amount: payment.amount });
   res.json({ ok: true });
+}));
+
+// --- Reminders ---------------------------------------------------------------
+
+// Reminds students (and their guardians) about unpaid invoices by the chosen
+// channels. Sending runs in the background; the response says how many
+// students will be contacted.
+router.post('/reminders', can('invoices.manage'), asyncHandler(async (req, res) => {
+  const channels = Array.isArray(req.body.channels) && req.body.channels.length ? req.body.channels : ['app'];
+  const ids = Array.isArray(req.body.invoice_ids) ? req.body.invoice_ids.map(Number).filter(Boolean) : [];
+  const where = ["i.status IN ('unpaid','partial','overdue')", 'i.balance > 0'];
+  const params = [];
+  if (ids.length) { where.push(`i.id IN (${ids.map(() => '?').join(',')})`); params.push(...ids); }
+  else if (req.body.overdue_only !== false) where.push("i.status = 'overdue'");
+
+  const rows = await db.query(
+    `SELECT i.id, i.invoice_no, i.balance, i.due_date, s.id AS student_id, s.user_id, u.full_name, u.email
+       FROM invoices i JOIN students s ON s.id = i.student_id JOIN users u ON u.id = s.user_id
+      WHERE ${where.join(' AND ')} LIMIT 2000`, params,
+  );
+  if (!rows.length) throw ApiError.unprocessable('There are no unpaid invoices matching that selection');
+
+  const institution = await setting('institution.name', 'College');
+  const currency = await setting('finance.currency', 'NPR');
+
+  (async () => {
+    for (const r of rows) {
+      const due = r.due_date ? ` due ${String(r.due_date).slice(0, 10)}` : '';
+      const text = `${institution}: fee reminder for ${r.full_name}. Invoice ${r.invoice_no} has ${currency} ${Number(r.balance).toLocaleString('en-IN')} outstanding${due}. Pay online in the student portal.`;
+      if (channels.includes('app')) {
+        const guardians = await db.query(
+          'SELECT g.user_id FROM student_guardians sg JOIN guardians g ON g.id = sg.guardian_id WHERE sg.student_id = ? AND g.user_id IS NOT NULL',
+          [r.student_id],
+        );
+        await notify.push([r.user_id, ...guardians.map((g) => g.user_id)], {
+          kind: 'invoice', title: 'Fee reminder', body: `Invoice ${r.invoice_no}: ${currency} ${r.balance} outstanding${due}.`, link: `/finance/invoices/${r.id}`,
+        }).catch(() => {});
+      }
+      if (channels.includes('sms')) {
+        await sms.sendMany(await sms.studentContacts(r.student_id), text, { template: 'fee_reminder' }).catch(() => {});
+      }
+      if (channels.includes('email') && r.email) {
+        await mail.templates.notice({ to: r.email, title: `Fee reminder: ${r.invoice_no}`, body: text }).catch(() => {});
+      }
+    }
+  })();
+
+  await audit(req, 'invoice.reminders_sent', 'invoice', null, { count: rows.length, channels });
+  res.json({ ok: true, students: new Set(rows.map((r) => r.student_id)).size, invoices: rows.length });
 }));
 
 // --- Scholarships ----------------------------------------------------------

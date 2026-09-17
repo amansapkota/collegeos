@@ -15,11 +15,9 @@ const notify = require('../services/notify');
 const router = express.Router();
 const bookUpload = makeUploader('library', { allow: [...IMAGE_TYPES, ...DOC_TYPES], maxMb: 40 });
 
-async function setting(key, fallback) {
-  const row = await db.one('SELECT value FROM settings WHERE `key` = ?', [key]);
-  if (!row || row.value == null) return fallback;
-  try { return typeof row.value === 'string' ? JSON.parse(row.value) : row.value; } catch (e) { return fallback; }
-}
+const settings = require('../services/settings');
+
+const setting = (key, fallback) => settings.get(key, fallback);
 
 async function syncAvailability(t, bookId) {
   const book = await t.one('SELECT total_copies FROM books WHERE id = ?', [bookId]);

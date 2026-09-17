@@ -24,6 +24,13 @@ function errorHandler(err, req, res, next) { // eslint-disable-line no-unused-va
     return res.status(413).json({ error: `File is too large (max ${env.uploads.maxMb} MB)` });
   }
 
+  // A deliberate ApiError is written for the user even when it is a 5xx
+  // ("could not reach the AI service"); only unplanned exceptions are masked.
+  if (status >= 500 && err.expose) {
+    console.error('[error]', req.method, req.originalUrl, err.message);
+    return res.status(status).json({ error: err.message });
+  }
+
   if (status >= 500) {
     console.error('[error]', req.method, req.originalUrl, err);
     return res.status(500).json({ error: 'Something went wrong on our side. Please try again.' });

@@ -12,6 +12,8 @@ const { crudRouter } = require('./_crud');
 const { makeUploader, relPath, removeFile, DOC_TYPES, IMAGE_TYPES } = require('../middleware/upload');
 const notify = require('../services/notify');
 const mail = require('../services/mail');
+const sms = require('../services/sms');
+const settings = require('../services/settings');
 
 const router = express.Router();
 const attachUpload = makeUploader('attachments', { allow: [...DOC_TYPES, ...IMAGE_TYPES] });
@@ -121,6 +123,17 @@ router.post('/notices', can('notices.manage'), attachUpload.single('file'), asyn
       body: String(notice.body).slice(0, 400),
       link: `/notices/${notice.id}`,
     });
+
+    // SMS goes to the phone number on each recipient's account (guardians
+    // are recipients when the audience includes them). Background, like email.
+    if (req.body.send_sms === true || req.body.send_sms === 'true') {
+      const phones = userIds.length ? (await db.query(
+        `SELECT phone FROM users WHERE id IN (${userIds.map(() => '?').join(',')}) AND phone IS NOT NULL`, userIds,
+      )).map((r) => r.phone) : [];
+      const institution = await settings.get('institution.short_name', 'College');
+      const text = `${institution}: ${notice.title}. ${String(notice.body).slice(0, 280)}`;
+      sms.sendMany(phones, text, { template: 'notice' }).catch(() => {});
+    }
 
     if (notice.send_email && userIds.length) {
       // Deliberately fire-and-forget and rate-limited by the pooled SMTP

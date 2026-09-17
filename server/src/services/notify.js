@@ -1,9 +1,18 @@
 'use strict';
 const db = require('../config/db');
 
+// Every in-app notification also goes to the person's devices as a browser
+// push. Required lazily: push.js depends on settings, which must not create a
+// require cycle with modules that load notify at startup.
+function devicePush(ids, payload) {
+  // eslint-disable-next-line global-require
+  require('./push').sendToUsers(ids, payload).catch((err) => console.error('[notify] push failed', err.message));
+}
+
 async function push(userIds, { kind = 'general', title, body, link }) {
   const ids = [...new Set((Array.isArray(userIds) ? userIds : [userIds]).filter(Boolean))];
   if (!ids.length) return 0;
+  devicePush(ids, { title, body, link, tag: kind });
 
   // Chunked so a college-wide notice does not build one enormous statement.
   let total = 0;

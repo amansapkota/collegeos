@@ -93,7 +93,7 @@ const V = {
   },
   email(value, { field = 'email', required = false } = {}) {
     const s = V.str(value, { field, required, max: 190 });
-    if (s === null) return null;
+    if (s === null || s === undefined) return s;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) throw ApiError.unprocessable(`${field} must be a valid email address`);
     return s.toLowerCase();
   },

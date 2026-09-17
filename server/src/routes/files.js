@@ -86,3 +86,4 @@ router.get('/*', requireViewer, asyncHandler(async (req, res) => {
 module.exports = router;
 module.exports.issueFileCookie = issueFileCookie;
 module.exports.clearFileCookie = clearFileCookie;
+module.exports.requireViewer = requireViewer;

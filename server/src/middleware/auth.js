@@ -53,7 +53,7 @@ const authenticate = asyncHandler(async (req, res, next) => {
   }
 
   const user = await db.one(
-    `SELECT id, username, email, full_name, status, campus_id, avatar_path, must_change_password
+    `SELECT id, username, email, full_name, phone, status, campus_id, avatar_path, must_change_password
        FROM users WHERE id = ?`,
     [payload.sub],
   );
