@@ -10,6 +10,10 @@ import {
 import { fmtDate, fmtMoney, initials } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
 
+import {
+  ChevronLeft, GraduationCap, Plus, UserCog,
+} from 'lucide-react';
+
 const opts = (rows) => (rows || []).map((r) => ({ value: r.id, label: r.name }));
 
 const ROLE_CHOICES = [
@@ -119,7 +123,7 @@ function StaffModal({ open, onClose, onDone, lookups, existing }) {
         </>
       )}
     >
-      <form id="staff-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+      <form id="staff-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {error && (
           <div role="alert" className="rounded-lg border border-red-500/40 bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-200 sm:col-span-2">
             {error}
@@ -213,7 +217,7 @@ export function StaffList() {
         subtitle="Teaching and non-teaching staff, their departments and portal access."
         actions={can('staff.manage') && (
           <button type="button" className="btn-primary" onClick={() => setEditing({})}>
-            <span aria-hidden>＋</span> Add staff
+            <Plus /> Add staff
           </button>
         )}
       />
@@ -284,7 +288,7 @@ export function StaffList() {
               loading={list.loading}
               empty={(
                 <EmptyState
-                  icon="👩‍🏫"
+                  icon={UserCog}
                   title="No staff yet"
                   message="Add faculty so classes can be assigned to them."
                   action={can('staff.manage') && (
@@ -320,13 +324,13 @@ export function StaffDetail() {
   return (
     <>
       <PageHeader
-        breadcrumb={<Link to="/staff" className="link">← All staff</Link>}
+        breadcrumb={<Link to="/staff" className="link inline-flex items-center gap-1"><ChevronLeft className="h-3.5 w-3.5" />All staff</Link>}
         title={data.full_name}
         subtitle={`${data.employee_id}${data.designation ? ` · ${data.designation}` : ''}${data.department_name ? ` · ${data.department_name}` : ''}`}
         actions={<StatusBadge status={data.status} />}
       />
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card title="Details" className="lg:col-span-1">
           <dl className="space-y-3 text-sm">
             {[
@@ -362,7 +366,7 @@ export function StaffDetail() {
               { key: 'student_count', header: 'Students', className: 'tabular-nums' },
             ]}
             rows={data.teaching}
-            empty={<EmptyState icon="🎓" title="No classes assigned" />}
+            empty={<EmptyState icon={GraduationCap} title="No classes assigned" />}
           />
         </Card>
       </div>

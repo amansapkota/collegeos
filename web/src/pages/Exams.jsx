@@ -11,6 +11,10 @@ import { fmtDate, fmtTime, fmtPercent, fmtNumber } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
 import { useWard } from '../context/WardContext';
 
+import {
+  Award, BarChart3, BookMarked, CalendarClock, ChevronLeft, ClipboardList, PenLine, Plus,
+} from 'lucide-react';
+
 const opts = (rows) => (rows || []).map((r) => ({ value: r.id, label: r.name }));
 
 // =========================================================================
@@ -53,7 +57,7 @@ export function ExamList() {
         subtitle="Create an exam, schedule it across classes, then enter marks."
         actions={can('exams.manage') && (
           <button type="button" className="btn-primary" onClick={() => setOpen(true)}>
-            <span aria-hidden>＋</span> New exam
+            <Plus /> New exam
           </button>
         )}
       />
@@ -94,7 +98,7 @@ export function ExamList() {
               rows={list.rows}
               empty={(
                 <EmptyState
-                  icon="📋"
+                  icon={ClipboardList}
                   title="No exams yet"
                   message="An exam groups the papers for one assessment across the whole term."
                   action={can('exams.manage') && (
@@ -121,7 +125,7 @@ export function ExamList() {
           </>
         )}
       >
-        <form id="exam-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+        <form id="exam-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {error && (
             <div role="alert" className="rounded-lg border border-red-500/40 bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-200 sm:col-span-2">
               {error}
@@ -180,7 +184,7 @@ export function ExamDetail() {
   return (
     <>
       <PageHeader
-        breadcrumb={<Link to="/exams" className="link">← All exams</Link>}
+        breadcrumb={<Link to="/exams" className="link inline-flex items-center gap-1"><ChevronLeft className="h-3.5 w-3.5" />All exams</Link>}
         title={data.name}
         subtitle={`${data.exam_type_name} · ${data.term_name}${data.start_date ? ` · from ${fmtDate(data.start_date)}` : ''}`}
         actions={(
@@ -246,7 +250,7 @@ export function ExamDetail() {
           rows={data.schedules}
           empty={(
             <EmptyState
-              icon="🗓"
+              icon={CalendarClock}
               title="Nothing scheduled yet"
               message="Schedule every class in the term in one step, then set the dates."
               action={can('exams.manage') && (
@@ -274,7 +278,7 @@ export function ExamDetail() {
           Creates a paper for every class running in <strong>{data.term_name}</strong>. Dates and rooms
           can be filled in afterwards, and classes already scheduled are left alone.
         </p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Full marks">
             <Input type="number" value={bulk.max_marks} onChange={(e) => setBulk((s) => ({ ...s, max_marks: e.target.value }))} />
           </Field>
@@ -378,7 +382,7 @@ export function Marks() {
 
       <Card bodyClass="">
         {!scheduleId ? (
-          <EmptyState icon="✎" title="Choose a paper" message="Pick an exam and then the class whose marks you are entering." />
+          <EmptyState icon={PenLine} title="Choose a paper" message="Pick an exam and then the class whose marks you are entering." />
         ) : sheet.loading ? <Loading rows={6} />
           : sheet.error ? <ErrorState error={sheet.error} onRetry={sheet.refetch} />
             : (
@@ -519,7 +523,7 @@ export function Results() {
                   { key: 'rank_in_batch', header: 'Rank', className: 'tabular-nums', render: (r) => r.rank_in_batch || '—' },
                 ]}
                 rows={t.terms}
-                empty={<EmptyState icon="🏅" title="No results published yet" message="They will appear here once the college publishes them." />}
+                empty={<EmptyState icon={Award} title="No results published yet" message="They will appear here once the college publishes them." />}
               />
             </Card>
 
@@ -542,7 +546,7 @@ export function Results() {
                   { key: 'grade_point', header: 'Point', className: 'tabular-nums' },
                 ]}
                 rows={t.courses}
-                empty={<EmptyState icon="📖" title="No course results yet" />}
+                empty={<EmptyState icon={BookMarked} title="No course results yet" />}
               />
             </Card>
           </>
@@ -586,7 +590,7 @@ export function Results() {
 
       <Card title="Term results" bodyClass="">
         {!termId ? (
-          <EmptyState icon="🏅" title="Choose a term" message="Pick the term whose results you want to review." />
+          <EmptyState icon={Award} title="Choose a term" message="Pick the term whose results you want to review." />
         ) : termGrid.error ? <ErrorState error={termGrid.error} onRetry={termGrid.refetch} /> : (
           <Table
             loading={termGrid.loading}
@@ -606,7 +610,7 @@ export function Results() {
               { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
             ]}
             rows={termGrid.data}
-            empty={<EmptyState icon="📊" title="No results computed for this term" message="Enter marks, then press Recalculate." />}
+            empty={<EmptyState icon={BarChart3} title="No results computed for this term" message="Enter marks, then press Recalculate." />}
           />
         )}
       </Card>

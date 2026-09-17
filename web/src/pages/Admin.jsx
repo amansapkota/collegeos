@@ -6,13 +6,15 @@ import {
 import api from '../lib/api';
 import { useList, useFetch } from '../lib/hooks';
 import {
-  PageHeader, Card, Table, Pagination, SearchInput, Modal, Field, Input, Select,
-  Checkbox, Badge, StatusBadge, Loading, ErrorState, EmptyState, Spinner,
-  useToast, Stat, ConfirmButton,
+  PageHeader, Card, Table, Pagination, SearchInput, Modal, Field, Input, Select, Checkbox, Badge, StatusBadge, Loading, ErrorState, EmptyState, Spinner, useToast, ConfirmButton,
 } from '../components/ui';
 import { fmtDate, fmtDateTime, fmtMoney, fmtPercent, fmtRelative } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
 import { ReportSummaryCard } from '../components/AIWidgets';
+
+import {
+  CircleCheck, CreditCard, KeyRound, Mail, ScrollText, ShieldCheck,
+} from 'lucide-react';
 
 // =========================================================================
 // Users
@@ -116,7 +118,7 @@ export function Users() {
                 }] : []),
               ]}
               rows={list.rows}
-              empty={<EmptyState icon="🔑" title="No accounts match" />}
+              empty={<EmptyState icon={KeyRound} title="No accounts match" />}
             />
             <Pagination page={list.page} limit={list.limit} total={list.total} onPage={list.setPage} />
           </>
@@ -260,7 +262,7 @@ export function Roles() {
         )}
       />
 
-      <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[280px_1fr]">
         <Card bodyClass="">
           {roles.loading ? <div className="p-4"><Loading rows={5} /></div> : (
             <ul className="divide-y divide-ink-100 dark:divide-ink-800/70">
@@ -285,7 +287,7 @@ export function Roles() {
 
         <Card bodyClass="">
           {!role ? (
-            <EmptyState icon="🛡" title="Choose a role" message="Pick a role to see and edit what it grants." />
+            <EmptyState icon={ShieldCheck} title="Choose a role" message="Pick a role to see and edit what it grants." />
           ) : (
             <div className="divide-y divide-ink-100 dark:divide-ink-800/70">
               <div className="px-5 py-3">
@@ -413,10 +415,10 @@ export function Settings() {
         )}
       />
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {SETTING_FIELDS.map((g) => (
           <Card key={g.group} title={g.group}>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {g.items.map(([key, label, type]) => (
                 <Field key={key} label={label} className={type === 'url' || key === 'institution.address' ? 'sm:col-span-2' : ''}>
                   <Input
@@ -455,7 +457,7 @@ export function Settings() {
                 { key: 'error', header: 'Error', render: (r) => <span className="block max-w-sm truncate text-xs text-red-600 dark:text-red-400" title={r.error}>{r.error || ''}</span> },
               ]}
               rows={(mailLog.data && mailLog.data.data) || []}
-              empty={<EmptyState icon="✉" title="No email sent yet" />}
+              empty={<EmptyState icon={Mail} title="No email sent yet" />}
             />
           </div>
         </Card>
@@ -497,7 +499,7 @@ export function Audit() {
             { key: 'ip', header: 'IP', render: (r) => <span className="font-mono text-xs text-ink-500">{r.ip || '—'}</span> },
           ]}
           rows={list.rows}
-          empty={<EmptyState icon="🕵" title="Nothing logged for this filter" />}
+          empty={<EmptyState icon={ScrollText} title="Nothing logged for this filter" />}
         />
         <Pagination page={list.page} limit={list.limit} total={list.total} onPage={list.setPage} />
       </Card>
@@ -565,9 +567,9 @@ export function Reports() {
       </div>
 
       {tab === 'overview' && (overview.loading ? <Loading rows={8} /> : overview.error ? <ErrorState error={overview.error} onRetry={overview.refetch} /> : (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Card title="Fee collection, last 12 months" className="lg:col-span-2">
-            {collection.length === 0 ? <EmptyState icon="💳" title="No payments yet" /> : (
+            {collection.length === 0 ? <EmptyState icon={CreditCard} title="No payments yet" /> : (
               <div className="h-64 text-ink-500">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={collection} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
@@ -660,7 +662,7 @@ export function Reports() {
               { key: 'outstanding', header: 'Outstanding', className: 'text-right tabular-nums font-medium', render: (r) => fmtMoney(r.outstanding) },
             ]}
             rows={defaulters.data && defaulters.data.data}
-            empty={<EmptyState icon="✅" title="Nobody owes fees" />}
+            empty={<EmptyState icon={CircleCheck} title="Nobody owes fees" />}
           />
         </Card>
       )}
@@ -684,7 +686,7 @@ export function Reports() {
               { key: 'percent', header: 'Attendance', render: (r) => <Badge tone="red">{fmtPercent(r.percent)}</Badge> },
             ]}
             rows={shortfall.data && shortfall.data.data}
-            empty={<EmptyState icon="✅" title="Everyone is above the threshold" />}
+            empty={<EmptyState icon={CircleCheck} title="Everyone is above the threshold" />}
           />
         </Card>
       )}

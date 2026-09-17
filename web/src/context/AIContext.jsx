@@ -6,6 +6,10 @@ import api from '../lib/api';
 import Markdown from '../components/Markdown';
 import { Spinner } from '../components/ui';
 
+import {
+  Sparkles,
+} from 'lucide-react';
+
 const AIContext = createContext({ available: false, open: () => {} });
 
 const STARTERS = {
@@ -114,7 +118,7 @@ export function AIProvider({ children }) {
           className="fixed bottom-5 right-5 z-30 flex items-center gap-2 rounded-full bg-gradient-to-br from-brand-500 to-cyanstar-600 px-4 py-3 text-sm font-semibold text-white shadow-pop transition hover:scale-[1.03] active:scale-95"
           aria-label="Open Astra AI assistant"
         >
-          <span aria-hidden>✦</span> Ask Astra AI
+          <Sparkles className="h-4 w-4" aria-hidden /> Ask Astra AI
         </button>
       )}
 
@@ -127,7 +131,7 @@ export function AIProvider({ children }) {
             className="relative flex h-full w-full max-w-md flex-col border-l border-ink-200 bg-white shadow-pop animate-fade-in dark:border-ink-800 dark:bg-ink-900"
           >
             <header className="flex items-center gap-3 border-b border-ink-200 bg-gradient-to-r from-brand-600 to-cyanstar-600 px-4 py-3 text-white dark:border-ink-800">
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-white/20 text-sm" aria-hidden>✦</span>
+              <span className="grid h-8 w-8 place-items-center rounded-full bg-white/20 text-sm" aria-hidden><Sparkles className="h-4 w-4" /></span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold">Astra AI</p>
                 <p className="truncate text-[11px] text-white/80">

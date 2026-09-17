@@ -7,8 +7,14 @@ import {
   StatusBadge, Badge, Loading, ErrorState, EmptyState, Spinner, useToast, Stat,
   ConfirmButton, Checkbox,
 } from '../components/ui';
-import { fmtTime, fmtDate, DAY_NAMES, todayISO } from '../lib/format';
+import {
+  fmtTime, fmtDate, DAY_NAMES,
+} from '../lib/format';
 import { useAuth } from '../context/AuthContext';
+
+import {
+  BookOpen, CalendarClock, ChevronLeft, GraduationCap, NotebookPen, Plus, Users, X,
+} from 'lucide-react';
 
 const opts = (rows, label = 'name') => (rows || []).map((r) => ({ value: r.id, label: r[label] }));
 
@@ -52,7 +58,7 @@ export function ClassList() {
         subtitle="A course taught in a term to a section — where attendance, materials, assignments and marks live."
         actions={can('offerings.manage') && (
           <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
-            <span aria-hidden>＋</span> New class
+            <Plus /> New class
           </button>
         )}
       />
@@ -109,7 +115,7 @@ export function ClassList() {
               loading={list.loading}
               empty={(
                 <EmptyState
-                  icon="🎓"
+                  icon={GraduationCap}
                   title="No classes yet"
                   message="Create a class by pairing a course with a term and a section."
                   action={can('offerings.manage') && (
@@ -136,7 +142,7 @@ export function ClassList() {
           </>
         )}
       >
-        <form id="class-form" onSubmit={create} className="grid gap-4 sm:grid-cols-2">
+        <form id="class-form" onSubmit={create} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {error && (
             <div role="alert" className="rounded-lg border border-red-500/40 bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-200 sm:col-span-2">
               {error}
@@ -226,7 +232,7 @@ export function ClassDetail() {
   return (
     <>
       <PageHeader
-        breadcrumb={<Link to="/classes" className="link">← All classes</Link>}
+        breadcrumb={<Link to="/classes" className="link inline-flex items-center gap-1"><ChevronLeft className="h-3.5 w-3.5" />All classes</Link>}
         title={c.course_title}
         subtitle={`${c.course_code} · ${c.term_name}${c.section_name ? ` · Section ${c.section_name}` : ''}${c.faculty_name ? ` · ${c.faculty_name}` : ''}`}
         actions={(
@@ -262,7 +268,7 @@ export function ClassDetail() {
       </div>
 
       {tab === 'overview' && (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Card title="Class details">
             <dl className="space-y-3 text-sm">
               {[
@@ -290,7 +296,7 @@ export function ClassDetail() {
             )}
           >
             {!c.timetable || c.timetable.length === 0 ? (
-              <EmptyState icon="🗓" title="No slots scheduled" message="Add the weekly meeting times for this class." />
+              <EmptyState icon={CalendarClock} title="No slots scheduled" message="Add the weekly meeting times for this class." />
             ) : (
               <ul className="divide-y divide-ink-100 dark:divide-ink-800/70">
                 {c.timetable.map((s) => (
@@ -310,7 +316,7 @@ export function ClassDetail() {
                           offering.refetch();
                         }}
                       >
-                        ✕
+                        <X className="h-4 w-4" />
                       </ConfirmButton>
                     )}
                   </li>
@@ -367,7 +373,7 @@ export function ClassDetail() {
             loading={students.loading}
             empty={(
               <EmptyState
-                icon="👥"
+                icon={Users}
                 title="Nobody enrolled yet"
                 message="Enrol the whole section in one step."
                 action={can('enrollment.manage') && (
@@ -398,7 +404,7 @@ export function ClassDetail() {
             ]}
             rows={(materials.data && materials.data.data) || []}
             loading={materials.loading}
-            empty={<EmptyState icon="📚" title="No materials posted" />}
+            empty={<EmptyState icon={BookOpen} title="No materials posted" />}
           />
         </Card>
       )}
@@ -424,7 +430,7 @@ export function ClassDetail() {
             ]}
             rows={(assignments.data && assignments.data.data) || []}
             loading={assignments.loading}
-            empty={<EmptyState icon="📝" title="No assignments set" />}
+            empty={<EmptyState icon={NotebookPen} title="No assignments set" />}
           />
         </Card>
       )}
@@ -499,7 +505,7 @@ function TimetableSlotModal({ open, onClose, offeringId, onDone }) {
         </>
       )}
     >
-      <form id="slot-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+      <form id="slot-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {error && (
           <div role="alert" className="rounded-lg border border-red-500/40 bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-200 sm:col-span-2">
             {error}

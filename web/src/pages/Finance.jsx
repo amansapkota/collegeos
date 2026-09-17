@@ -4,14 +4,16 @@ import api from '../lib/api';
 import { useList, useFetch } from '../lib/hooks';
 import ResourcePage from '../components/ResourcePage';
 import {
-  PageHeader, Card, Table, Pagination, SearchInput, Modal, Field, Input, Select,
-  Textarea, Badge, StatusBadge, Loading, ErrorState, EmptyState, Spinner,
-  useToast, Stat, ConfirmButton, Checkbox,
+  PageHeader, Card, Table, Pagination, SearchInput, Modal, Field, Input, Select, Badge, StatusBadge, Loading, ErrorState, EmptyState, Spinner, useToast, Stat, ConfirmButton, Checkbox,
 } from '../components/ui';
 import { fmtDate, fmtDateTime, fmtMoney, todayISO } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
 import { useWard } from '../context/WardContext';
 import { PayOnlineButton, usePaymentOutcome } from '../components/PayOnline';
+
+import {
+  ChevronLeft, CircleCheck, CreditCard, Plus, Receipt, Tags, X,
+} from 'lucide-react';
 
 const opts = (rows) => (rows || []).map((r) => ({ value: r.id, label: r.name }));
 
@@ -63,7 +65,7 @@ export function Invoices() {
             </button>
             <button type="button" className="btn-secondary" onClick={() => setBulk(true)}>Bill a batch</button>
             <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
-              <span aria-hidden>＋</span> New invoice
+              <Plus /> New invoice
             </button>
           </>
         )}
@@ -129,7 +131,7 @@ export function Invoices() {
                 { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
               ]}
               rows={list.rows}
-              empty={<EmptyState icon="🧾" title="No invoices" message={isOwner ? 'Nothing has been billed to you.' : 'Issue an invoice, or bill a whole batch at once.'} />}
+              empty={<EmptyState icon={Receipt} title="No invoices" message={isOwner ? 'Nothing has been billed to you.' : 'Issue an invoice, or bill a whole batch at once.'} />}
             />
             <Pagination page={list.page} limit={list.limit} total={list.total} onPage={list.setPage} />
           </>
@@ -189,7 +191,7 @@ function InvoiceModal({ open, onClose, onDone, lookups }) {
         </>
       )}
     >
-      <form id="inv-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+      <form id="inv-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {error && (
           <div role="alert" className="rounded-lg border border-red-500/40 bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-200 sm:col-span-2">
             {error}
@@ -242,7 +244,7 @@ function InvoiceModal({ open, onClose, onDone, lookups }) {
                   placeholder="0.00"
                 />
                 {items.length > 1 && (
-                  <button type="button" className="btn-ghost btn-sm" onClick={() => setItems((s) => s.filter((_, j) => j !== i))} aria-label="Remove line">✕</button>
+                  <button type="button" className="btn-ghost btn-sm" onClick={() => setItems((s) => s.filter((_, j) => j !== i))} aria-label="Remove line"><X className="h-4 w-4" /></button>
                 )}
               </div>
             ))}
@@ -349,7 +351,7 @@ export function InvoiceDetail() {
   return (
     <>
       <PageHeader
-        breadcrumb={<Link to="/finance/invoices" className="link">← All invoices</Link>}
+        breadcrumb={<Link to="/finance/invoices" className="link inline-flex items-center gap-1"><ChevronLeft className="h-3.5 w-3.5" />All invoices</Link>}
         title={data.invoice_no}
         subtitle={`${data.student_name} · ${data.admission_no}${data.program_name ? ` · ${data.program_name}` : ''}`}
         actions={(
@@ -371,7 +373,7 @@ export function InvoiceDetail() {
         <Stat label="Due" value={data.due_date ? fmtDate(data.due_date) : 'On receipt'} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card title="Lines" className="lg:col-span-2" bodyClass="">
           <Table
             columns={[
@@ -413,7 +415,7 @@ export function InvoiceDetail() {
               { key: '_r', header: '', className: 'text-right', render: (r) => <a className="link text-xs" href={api.docUrl('receipt', r.id)} target="_blank" rel="noreferrer">Receipt</a> },
             ]}
             rows={data.payments}
-            empty={<EmptyState icon="💳" title="No payments recorded" />}
+            empty={<EmptyState icon={CreditCard} title="No payments recorded" />}
           />
         </Card>
       </div>
@@ -473,7 +475,7 @@ function PaymentModal({ open, onClose, onDone, invoice }) {
         </>
       )}
     >
-      <form id="pay-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+      <form id="pay-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {error && (
           <div role="alert" className="rounded-lg border border-red-500/40 bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-200 sm:col-span-2">
             {error}
@@ -527,7 +529,7 @@ export function Payments() {
         subtitle={isOwner ? 'Receipts for the fees you have paid.' : 'Every receipt issued, with the collection total for the current filter.'}
         actions={can('payments.manage') && (
           <button type="button" className="btn-primary" onClick={() => setPaying(true)}>
-            <span aria-hidden>＋</span> Record payment
+            <Plus /> Record payment
           </button>
         )}
       />
@@ -594,7 +596,7 @@ export function Payments() {
                 }] : []),
               ]}
               rows={list.rows}
-              empty={<EmptyState icon="💳" title="No payments recorded" />}
+              empty={<EmptyState icon={CreditCard} title="No payments recorded" />}
             />
             <Pagination page={list.page} limit={list.limit} total={list.total} onPage={list.setPage} />
           </>
@@ -630,7 +632,7 @@ function PaymentModalStandalone({ open, onClose, onDone }) {
           },
         ]}
         rows={(invoices.data && invoices.data.data) || []}
-        empty={<EmptyState icon="✅" title="No unpaid invoices" />}
+        empty={<EmptyState icon={CircleCheck} title="No unpaid invoices" />}
       />
       {invoice && (
         <PaymentModal
@@ -688,12 +690,12 @@ export function FeeStructures() {
         subtitle="A reusable set of charges you can bill a whole batch from."
         actions={can('fees.manage') && (
           <button type="button" className="btn-primary" onClick={() => setOpen(true)}>
-            <span aria-hidden>＋</span> New structure
+            <Plus /> New structure
           </button>
         )}
       />
 
-      <div className="mb-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {structures.loading && <Loading rows={3} />}
         {(structures.data || []).map((s) => (
           <Card
@@ -732,7 +734,7 @@ export function FeeStructures() {
         {structures.data && structures.data.length === 0 && (
           <Card className="md:col-span-2 xl:col-span-3">
             <EmptyState
-              icon="🏷"
+              icon={Tags}
               title="No fee structures yet"
               message="Build one, then bill a whole batch from it in a single action."
               action={can('fees.manage') && <button type="button" className="btn-primary" onClick={() => setOpen(true)}>New structure</button>}
@@ -779,7 +781,7 @@ export function FeeStructures() {
           </>
         )}
       >
-        <form id="fs-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+        <form id="fs-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {error && (
             <div role="alert" className="rounded-lg border border-red-500/40 bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-200 sm:col-span-2">
               {error}
@@ -820,7 +822,7 @@ export function FeeStructures() {
                     placeholder="0.00"
                   />
                   {items.length > 1 && (
-                    <button type="button" className="btn-ghost btn-sm" onClick={() => setItems((s) => s.filter((_, j) => j !== i))} aria-label="Remove">✕</button>
+                    <button type="button" className="btn-ghost btn-sm" onClick={() => setItems((s) => s.filter((_, j) => j !== i))} aria-label="Remove"><X className="h-4 w-4" /></button>
                   )}
                 </div>
               ))}

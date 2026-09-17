@@ -26,7 +26,7 @@ router.post('/test', asyncHandler(async (req, res) => {
   const delivered = await push.sendToUsers([req.user.id], {
     title: 'Notifications are on',
     body: 'You will get alerts for notices, grades, fees and messages here.',
-    link: '/',
+    link: '/dashboard',
     tag: 'test',
   });
   if (!delivered) throw ApiError.unprocessable('No device is subscribed yet. Allow notifications in your browser first.');

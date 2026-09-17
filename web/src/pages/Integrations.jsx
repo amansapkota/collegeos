@@ -8,6 +8,10 @@ import {
 } from '../components/ui';
 import { fmtDateTime, fmtNumber } from '../lib/format';
 
+import {
+  CreditCard, Mail,
+} from 'lucide-react';
+
 // A secret field never shows the stored value. It says whether one is saved;
 // typing replaces it, leaving it empty keeps it.
 function SecretInput({ saved, value, onChange, placeholder }) {
@@ -162,10 +166,10 @@ export default function Integrations() {
         )}
       />
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Payments ------------------------------------------------------ */}
         <Card title="eSewa" subtitle="ePay v2 — students and parents pay invoices online">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2"><Checkbox label="Accept payments through eSewa" checked={!!v['payments.esewa.enabled']} onChange={set('payments.esewa.enabled')} disabled={!manage} /></div>
             <Field label="Environment">
               <Select value={v['payments.esewa.environment'] || 'test'} onChange={set('payments.esewa.environment')} placeholder={undefined} disabled={!manage}
@@ -188,7 +192,7 @@ export default function Integrations() {
         </Card>
 
         <Card title="Khalti" subtitle="KPG-2 web checkout">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2"><Checkbox label="Accept payments through Khalti" checked={!!v['payments.khalti.enabled']} onChange={set('payments.khalti.enabled')} disabled={!manage} /></div>
             <Field label="Environment">
               <Select value={v['payments.khalti.environment'] || 'test'} onChange={set('payments.khalti.environment')} placeholder={undefined} disabled={!manage}
@@ -203,7 +207,7 @@ export default function Integrations() {
 
         {/* SMS ---------------------------------------------------------- */}
         <Card title="SMS" subtitle="Notices, fee reminders, absence alerts and results by text message">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2"><Checkbox label="Send SMS" checked={!!v['sms.enabled']} onChange={set('sms.enabled')} disabled={!manage} /></div>
             <Field label="Provider">
               <Select value={v['sms.provider'] || 'sparrow'} onChange={set('sms.provider')} placeholder={undefined} disabled={!manage}
@@ -240,14 +244,14 @@ export default function Integrations() {
                 { key: 'status', header: 'Status', render: (r) => <Badge tone={r.status === 'sent' ? 'green' : r.status === 'failed' ? 'red' : 'gray'}>{r.status}</Badge> },
                 { key: 'error', header: '', render: (r) => <span className="block max-w-[12rem] truncate text-xs text-ink-500" title={r.error}>{r.error || ''}</span> },
               ]}
-              empty={<EmptyState icon="✉" title="No SMS sent yet" />}
+              empty={<EmptyState icon={Mail} title="No SMS sent yet" />}
             />
           </div>
         </Card>
 
         {/* AI ------------------------------------------------------------ */}
         <Card title="Astra AI" subtitle="Assistant, question generation, student insights and report summaries (Claude by Anthropic)">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2"><Checkbox label="Turn on AI features" checked={!!v['ai.enabled']} onChange={set('ai.enabled')} disabled={!manage} /></div>
             <Field label="Anthropic API key" className="sm:col-span-2" hint="Create one at console.anthropic.com. Usage is billed to that account.">
               <SecretInput saved={saved['secret.ai.anthropic_api_key']} value={secrets['secret.ai.anthropic_api_key']}
@@ -322,7 +326,7 @@ export default function Integrations() {
                     : null),
                 },
               ]}
-              empty={<EmptyState icon="💳" title="No online payments yet" />}
+              empty={<EmptyState icon={CreditCard} title="No online payments yet" />}
             />
           </Card>
         )}

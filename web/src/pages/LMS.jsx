@@ -11,6 +11,10 @@ import { fmtDate, fmtDateTime, fmtRelative, fmtBytes } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
 import { AskAIButton } from '../components/AIWidgets';
 
+import {
+  BookOpen, ChevronLeft, Inbox, NotebookPen, Paperclip, Plus,
+} from 'lucide-react';
+
 function useMyClasses() {
   const { can } = useAuth();
   const { data } = useFetch('/offerings', {
@@ -73,7 +77,7 @@ export function Materials() {
         subtitle="Lecture notes, slides, links and reading for each class."
         actions={can('materials.manage') && (
           <button type="button" className="btn-primary" onClick={() => setOpen(true)}>
-            <span aria-hidden>＋</span> Post material
+            <Plus /> Post material
           </button>
         )}
       />
@@ -136,7 +140,7 @@ export function Materials() {
                 },
               ]}
               rows={list.rows}
-              empty={<EmptyState icon="📚" title="No materials yet" message="Notes posted by your teachers appear here." />}
+              empty={<EmptyState icon={BookOpen} title="No materials yet" message="Notes posted by your teachers appear here." />}
             />
             <Pagination page={list.page} limit={list.limit} total={list.total} onPage={list.setPage} />
           </>
@@ -156,7 +160,7 @@ export function Materials() {
           </>
         )}
       >
-        <form id="mat-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+        <form id="mat-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {error && (
             <div role="alert" className="rounded-lg border border-red-500/40 bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-200 sm:col-span-2">
               {error}
@@ -256,7 +260,7 @@ export function Assignments() {
         subtitle={isStudent ? 'What you have been set, and what you have handed in.' : 'Set work, collect submissions and grade them.'}
         actions={can('assignments.manage') && (
           <button type="button" className="btn-primary" onClick={() => setOpen(true)}>
-            <span aria-hidden>＋</span> New assignment
+            <Plus /> New assignment
           </button>
         )}
       />
@@ -314,7 +318,7 @@ export function Assignments() {
                   },
               ]}
               rows={list.rows}
-              empty={<EmptyState icon="📝" title="No assignments" message={isStudent ? 'Nothing has been set yet.' : 'Create the first assignment for a class.'} />}
+              empty={<EmptyState icon={NotebookPen} title="No assignments" message={isStudent ? 'Nothing has been set yet.' : 'Create the first assignment for a class.'} />}
             />
             <Pagination page={list.page} limit={list.limit} total={list.total} onPage={list.setPage} />
           </>
@@ -335,7 +339,7 @@ export function Assignments() {
           </>
         )}
       >
-        <form id="asg-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+        <form id="asg-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {error && (
             <div role="alert" className="rounded-lg border border-red-500/40 bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-200 sm:col-span-2">
               {error}
@@ -422,7 +426,7 @@ export function AssignmentDetail() {
   return (
     <>
       <PageHeader
-        breadcrumb={<Link to="/assignments" className="link">← All assignments</Link>}
+        breadcrumb={<Link to="/assignments" className="link inline-flex items-center gap-1"><ChevronLeft className="h-3.5 w-3.5" />All assignments</Link>}
         title={data.title}
         subtitle={`${data.course_code} — ${data.course_title}`}
         actions={(
@@ -440,7 +444,7 @@ export function AssignmentDetail() {
         {!isStudent && <Stat label="Submitted" value={(data.submissions || []).filter((s) => s.submitted_at).length} />}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card title="Brief" className="lg:col-span-2">
           {data.description && <p className="whitespace-pre-wrap text-sm text-ink-700 dark:text-ink-200">{data.description}</p>}
           {data.instructions && (
@@ -451,7 +455,7 @@ export function AssignmentDetail() {
           )}
           {data.attachment_path && (
             <a className="btn-secondary btn-sm mt-4" href={api.fileUrl(data.attachment_path, true)}>
-              📎 {data.attachment_name || 'Attachment'}
+              <Paperclip className="h-3.5 w-3.5" /> {data.attachment_name || 'Attachment'}
             </a>
           )}
           {!data.description && !data.instructions && !data.attachment_path && (
@@ -482,7 +486,7 @@ export function AssignmentDetail() {
                 )}
                 {data.mySubmission.file_path && (
                   <a className="btn-secondary btn-sm mt-3" href={api.fileUrl(data.mySubmission.file_path, true)}>
-                    📎 {data.mySubmission.file_name}
+                    <Paperclip className="h-3.5 w-3.5" /> {data.mySubmission.file_name}
                   </a>
                 )}
               </div>
@@ -561,7 +565,7 @@ export function AssignmentDetail() {
               },
             ]}
             rows={data.submissions}
-            empty={<EmptyState icon="📥" title="No submissions yet" />}
+            empty={<EmptyState icon={Inbox} title="No submissions yet" />}
           />
         </Card>
       )}
@@ -587,7 +591,7 @@ export function AssignmentDetail() {
             )}
             {grading.file_path && (
               <a className="btn-secondary btn-sm" href={api.fileUrl(grading.file_path, true)}>
-                📎 {grading.file_name}
+                <Paperclip className="h-3.5 w-3.5" /> {grading.file_name}
               </a>
             )}
             <Field label={`Marks out of ${data.max_marks}`} required>

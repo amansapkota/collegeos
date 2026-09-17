@@ -4,6 +4,10 @@ import {
   Modal, Badge, Spinner, Checkbox, Table, useToast,
 } from './ui';
 
+import {
+  FileSpreadsheet,
+} from 'lucide-react';
+
 function downloadCsv(rows, filename) {
   const esc = (v) => {
     const s = v === null || v === undefined ? '' : String(v);
@@ -123,7 +127,7 @@ export default function ImportStudents({ open, onClose, onDone }) {
             <li>Check the file first — nothing is saved until you confirm.</li>
           </ol>
           <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-ink-300 px-6 py-10 text-center transition hover:border-brand-500 dark:border-ink-700">
-            <span className="text-3xl" aria-hidden>📄</span>
+            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300"><FileSpreadsheet className="h-6 w-6" aria-hidden /></span>
             <span className="font-medium">{file ? file.name : 'Choose a CSV file'}</span>
             <span className="text-xs text-ink-500">Up to 2000 students, 5 MB</span>
             <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => setFile(e.target.files && e.target.files[0])} />

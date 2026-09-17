@@ -8,11 +8,16 @@ import { useFetch } from '../lib/hooks';
 import { useWard } from '../context/WardContext';
 import { StudentInsightCard } from '../components/AIWidgets';
 import {
-  PageHeader, Card, Stat, Loading, ErrorState, EmptyState, StatusBadge, Badge,
+  Card, Stat, Loading, ErrorState, EmptyState, StatusBadge, Badge,
 } from '../components/ui';
 import {
   fmtMoney, fmtPercent, fmtTime, fmtDate, fmtRelative, fmtNumber, percentTone,
 } from '../lib/format';
+
+import {
+  BarChart3, BookOpen, CalendarClock, CalendarDays, HeartHandshake, MessagesSquare, PenLine, UserPlus,
+  Award, BookMarked, Building2, CircleCheck, ClipboardCheck, CloudSun, CreditCard, GraduationCap, Library, Megaphone, MessageSquareWarning, NotebookPen, Palmtree, Pin, Receipt, Target, TrendingDown, TrendingUp, UserCog, Users,
+} from 'lucide-react';
 
 // One palette for every chart on the dashboard, so a colour means the same
 // thing wherever it appears.
@@ -43,7 +48,7 @@ function TodayClasses({ classes, dayName, emptyHint }) {
   return (
     <Card title={`Today — ${dayName || ''}`} bodyClass="">
       {!classes || classes.length === 0 ? (
-        <EmptyState icon="🌤" title="No classes scheduled today" message={emptyHint} />
+        <EmptyState icon={CloudSun} title="No classes scheduled today" message={emptyHint} />
       ) : (
         <ul className="divide-y divide-ink-100 dark:divide-ink-800/70">
           {classes.map((c, i) => (
@@ -81,7 +86,7 @@ function NoticeList({ notices }) {
       bodyClass=""
     >
       {!notices || notices.length === 0 ? (
-        <EmptyState icon="📢" title="No notices" message="Announcements will show up here." />
+        <EmptyState icon={Megaphone} title="No notices" message="Announcements will show up here." />
       ) : (
         <ul className="divide-y divide-ink-100 dark:divide-ink-800/70">
           {notices.map((n) => (
@@ -89,7 +94,7 @@ function NoticeList({ notices }) {
               <Link to={`/notices/${n.id}`} className="block px-4 py-3 row-hover sm:px-5">
                 <div className="flex items-start justify-between gap-3">
                   <p className="min-w-0 flex-1 truncate text-sm font-medium text-ink-900 dark:text-white">
-                    {n.is_pinned ? '📌 ' : ''}{n.title}
+                    {n.is_pinned ? <Pin className="mr-1.5 inline h-3.5 w-3.5 align-[-2px] text-brand-500" aria-label="Pinned" /> : null}{n.title}
                   </p>
                   {n.priority !== 'normal' && (
                     <Badge tone={n.priority === 'urgent' ? 'red' : 'amber'}>{n.priority}</Badge>
@@ -110,25 +115,25 @@ function StudentDashboard({ data }) {
   return (
     <>
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Courses" value={s.courses} hint={data.term ? data.term.name : null} icon="🎓" />
+        <Stat label="Courses" value={s.courses} hint={data.term ? data.term.name : null} icon={GraduationCap} />
         <Stat
           label="Attendance"
           value={fmtPercent(s.attendancePercent)}
           tone={percentTone(s.attendancePercent)}
           hint="75% required"
-          icon="✔"
+          icon={ClipboardCheck}
         />
-        <Stat label="GPA" value={s.gpa ?? '—'} hint={s.cgpa ? `CGPA ${s.cgpa}` : 'Not published'} tone="brand" icon="🏅" />
+        <Stat label="GPA" value={s.gpa ?? '—'} hint={s.cgpa ? `CGPA ${s.cgpa}` : 'Not published'} tone="brand" icon={Award} />
         <Stat
           label="Fees due"
           value={fmtMoney(s.outstandingFees)}
           tone={Number(s.outstandingFees) > 0 ? 'bad' : 'good'}
           hint={Number(s.outstandingFees) > 0 ? 'Payment pending' : 'All clear'}
-          icon="🧾"
+          icon={Receipt}
         />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           <TodayClasses
             classes={data.todayClasses}
@@ -142,7 +147,7 @@ function StudentDashboard({ data }) {
             bodyClass=""
           >
             {!data.upcomingAssignments || data.upcomingAssignments.length === 0 ? (
-              <EmptyState icon="✅" title="Nothing due" message="You are up to date." />
+              <EmptyState icon={CircleCheck} title="Nothing due" message="You are up to date." />
             ) : (
               <ul className="divide-y divide-ink-100 dark:divide-ink-800/70">
                 {data.upcomingAssignments.map((a) => (
@@ -190,25 +195,25 @@ function FacultyDashboard({ data }) {
   return (
     <>
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="My classes" value={s.classes} hint={data.term ? data.term.name : null} icon="🎓" />
-        <Stat label="Students taught" value={fmtNumber(s.students)} icon="👥" />
+        <Stat label="My classes" value={s.classes} hint={data.term ? data.term.name : null} icon={GraduationCap} />
+        <Stat label="Students taught" value={fmtNumber(s.students)} icon={Users} />
         <Stat
           label="Awaiting grading"
           value={s.pendingGrading}
           tone={s.pendingGrading > 0 ? 'warn' : 'good'}
           hint="Assignment submissions"
-          icon="📝"
+          icon={NotebookPen}
         />
-        <Stat label="My pending leave" value={s.pendingLeave} icon="🌴" />
+        <Stat label="My pending leave" value={s.pendingLeave} icon={Palmtree} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           <TodayClasses classes={data.todayClasses} dayName={data.todayName} emptyHint="No teaching scheduled today." />
 
           <Card title="My classes" bodyClass="">
             {!data.myClasses || data.myClasses.length === 0 ? (
-              <EmptyState icon="🎓" title="No classes assigned" message="Ask the administration to assign you to a class." />
+              <EmptyState icon={GraduationCap} title="No classes assigned" message="Ask the administration to assign you to a class." />
             ) : (
               <ul className="divide-y divide-ink-100 dark:divide-ink-800/70">
                 {data.myClasses.map((c) => (
@@ -247,40 +252,40 @@ function AdminDashboard({ data }) {
   return (
     <>
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-6">
-        <Stat label="Students" value={fmtNumber(s.students)} icon="👨‍🎓" />
-        <Stat label="Staff" value={fmtNumber(s.staff)} icon="👩‍🏫" />
-        <Stat label="Programmes" value={s.programs} icon="🎯" />
-        <Stat label="Courses" value={s.courses} icon="📖" />
-        <Stat label="Departments" value={s.departments} icon="🏛" />
-        <Stat label="Library titles" value={fmtNumber(s.books)} icon="📗" />
+        <Stat label="Students" value={fmtNumber(s.students)} icon={Users} />
+        <Stat label="Staff" value={fmtNumber(s.staff)} icon={UserCog} />
+        <Stat label="Programmes" value={s.programs} icon={Target} />
+        <Stat label="Courses" value={s.courses} icon={BookMarked} />
+        <Stat label="Departments" value={s.departments} icon={Building2} />
+        <Stat label="Library titles" value={fmtNumber(s.books)} icon={Library} />
       </div>
 
-      <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Collected this month" value={fmtMoney(f.this_month)} tone="good" icon="💳" />
-        <Stat label="Outstanding fees" value={fmtMoney(f.outstanding)} tone={Number(f.outstanding) > 0 ? 'warn' : 'good'} icon="🧾" />
-        <Stat label="Expenses this month" value={fmtMoney(f.expenses_this_month)} icon="📉" />
+      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="Collected this month" value={fmtMoney(f.this_month)} tone="good" icon={CreditCard} />
+        <Stat label="Outstanding fees" value={fmtMoney(f.outstanding)} tone={Number(f.outstanding) > 0 ? 'warn' : 'good'} icon={Receipt} />
+        <Stat label="Expenses this month" value={fmtMoney(f.expenses_this_month)} icon={TrendingDown} />
         <Stat
           label="Attendance today"
           value={fmtPercent(data.attendanceToday && data.attendanceToday.percent)}
           tone={percentTone(data.attendanceToday && data.attendanceToday.percent)}
           hint={`${(data.attendanceToday && data.attendanceToday.sessions) || 0} registers taken`}
-          icon="✔"
+          icon={ClipboardCheck}
         />
       </div>
 
       {(p.leave_requests > 0 || p.complaints > 0 || p.overdue_books > 0 || p.overdue_invoices > 0) && (
         <div className="mb-5 flex flex-wrap gap-2">
-          {p.leave_requests > 0 && <Link to="/hr/leave" className="btn-secondary btn-sm">🌴 {p.leave_requests} leave request(s)</Link>}
-          {p.complaints > 0 && <Link to="/complaints" className="btn-secondary btn-sm">🛎 {p.complaints} open complaint(s)</Link>}
-          {p.overdue_books > 0 && <Link to="/library" className="btn-secondary btn-sm">📗 {p.overdue_books} overdue book(s)</Link>}
-          {p.overdue_invoices > 0 && <Link to="/finance/invoices?status=overdue" className="btn-secondary btn-sm">🧾 {p.overdue_invoices} overdue invoice(s)</Link>}
+          {p.leave_requests > 0 && <Link to="/hr/leave" className="btn-secondary btn-sm"><Palmtree /> {p.leave_requests} leave request(s)</Link>}
+          {p.complaints > 0 && <Link to="/complaints" className="btn-secondary btn-sm"><MessageSquareWarning /> {p.complaints} open complaint(s)</Link>}
+          {p.overdue_books > 0 && <Link to="/library" className="btn-secondary btn-sm"><Library /> {p.overdue_books} overdue book(s)</Link>}
+          {p.overdue_invoices > 0 && <Link to="/finance/invoices?status=overdue" className="btn-secondary btn-sm"><Receipt /> {p.overdue_invoices} overdue invoice(s)</Link>}
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card title="Admissions, last 12 months" className="lg:col-span-2">
           {admissions.length === 0 ? (
-            <EmptyState icon="📈" title="No admission history yet" message="Admit students and the trend will build here." />
+            <EmptyState icon={TrendingUp} title="No admission history yet" message="Admit students and the trend will build here." />
           ) : (
             <div className="h-64 text-ink-500">
               <ResponsiveContainer width="100%" height="100%">
@@ -298,7 +303,7 @@ function AdminDashboard({ data }) {
 
         <Card title="Students by gender">
           {gender.length === 0 ? (
-            <EmptyState icon="👥" title="No students yet" />
+            <EmptyState icon={Users} title="No students yet" />
           ) : (
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
@@ -316,7 +321,7 @@ function AdminDashboard({ data }) {
 
         <Card title="Enrolment by programme" className="lg:col-span-2">
           {byProgram.length === 0 ? (
-            <EmptyState icon="🎯" title="No programmes yet" />
+            <EmptyState icon={Target} title="No programmes yet" />
           ) : (
             <div className="h-64 text-ink-500">
               <ResponsiveContainer width="100%" height="100%">
@@ -338,8 +343,83 @@ function AdminDashboard({ data }) {
   );
 }
 
+
+const QUICK_ACTIONS = {
+  admin: [
+    { to: '/students', label: 'Admit a student', perm: 'students.manage', icon: UserPlus },
+    { to: '/finance/invoices', label: 'Issue invoices', perm: 'invoices.manage', icon: Receipt },
+    { to: '/notices', label: 'Post a notice', perm: 'notices.manage', icon: Megaphone },
+    { to: '/reports', label: 'View reports', perm: 'reports.view', icon: BarChart3 },
+  ],
+  faculty: [
+    { to: '/attendance', label: 'Take attendance', perm: 'attendance.view', icon: ClipboardCheck },
+    { to: '/assignments', label: 'Set an assignment', perm: 'assignments.view', icon: NotebookPen },
+    { to: '/materials', label: 'Share notes', perm: 'materials.view', icon: BookOpen },
+    { to: '/marks', label: 'Enter marks', perm: 'marks.manage', icon: PenLine },
+  ],
+  student: [
+    { to: '/timetable', label: 'My timetable', perm: 'timetable.view', icon: CalendarClock },
+    { to: '/assignments', label: 'Assignments', perm: 'assignments.view', icon: NotebookPen },
+    { to: '/results', label: 'My results', perm: 'results.view', icon: Award },
+    { to: '/finance/invoices', label: 'Pay fees', perm: 'invoices.view', icon: CreditCard },
+  ],
+  guardian: [
+    { to: '/attendance', label: 'Attendance', perm: 'attendance.view', icon: ClipboardCheck },
+    { to: '/results', label: 'Results', perm: 'results.view', icon: Award },
+    { to: '/finance/invoices', label: 'Fees', perm: 'invoices.view', icon: CreditCard },
+    { to: '/messages', label: 'Message a teacher', perm: 'messages.view', icon: MessagesSquare },
+  ],
+};
+
+function WelcomeBanner({ greeting, firstName, term, portal }) {
+  const { can } = useAuth();
+  const actions = (QUICK_ACTIONS[portal] || []).filter((a) => can(a.perm));
+  const today = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+  return (
+    <section
+      className="relative mb-6 overflow-hidden rounded-3xl p-6 text-white shadow-[0_20px_50px_-24px_rgba(11,88,224,0.65)] sm:p-8"
+      style={{ background: 'linear-gradient(120deg, #0B58E0 0%, #0a3fa3 45%, #06245e 100%)' }}
+    >
+      <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-cyanstar-400/30 blur-3xl" aria-hidden />
+      <div className="pointer-events-none absolute -bottom-28 left-1/3 h-64 w-64 rounded-full bg-brand-400/25 blur-3xl" aria-hidden />
+      <div
+        className="pointer-events-none absolute inset-0 opacity-[0.08]"
+        style={{ backgroundImage: 'radial-gradient(rgba(255,255,255,.9) 1px, transparent 1px)', backgroundSize: '18px 18px', maskImage: 'linear-gradient(90deg, transparent, black 60%)' }}
+        aria-hidden
+      />
+      <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <p className="flex items-center gap-2 text-sm text-white/70"><CalendarDays className="h-4 w-4" /> {today}</p>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+            {greeting}{firstName ? `, ${firstName}` : ''}
+          </h1>
+          <p className="mt-1.5 text-sm text-white/75">
+            {term
+              ? `${term.name} · ${fmtDate(term.start_date)} to ${fmtDate(term.end_date)}`
+              : 'No academic term is marked as current yet.'}
+          </p>
+        </div>
+        {actions.length > 0 && (
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            {actions.map(({ to, label, icon: Icon }) => (
+              <Link
+                key={to}
+                to={to}
+                className="group inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5 text-sm font-medium text-white backdrop-blur transition hover:border-white/30 hover:bg-white/20"
+              >
+                <Icon className="h-4 w-4 text-cyanstar-400 transition group-hover:scale-110" />
+                {label}
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export default function Dashboard() {
-  const { user, portal } = useAuth();
+  const { user } = useAuth();
   const { wardQuery, wardId } = useWard();
   const { data, loading, error, refetch } = useFetch('/dashboard', wardQuery, [wardId]);
 
@@ -354,11 +434,11 @@ export default function Dashboard() {
 
   return (
     <>
-      <PageHeader
-        title={`${greeting}${firstName ? `, ${firstName}` : ''}`}
-        subtitle={data && data.term
-          ? `${data.term.name} · ${fmtDate(data.term.start_date)} to ${fmtDate(data.term.end_date)}`
-          : 'No academic term is marked as current yet.'}
+      <WelcomeBanner
+        greeting={greeting}
+        firstName={firstName}
+        term={data && data.term}
+        portal={data ? data.portal : null}
       />
 
       {loading && <Loading rows={6} />}
@@ -370,11 +450,16 @@ export default function Dashboard() {
           {data.portal === 'guardian' && (
             <>
               {data.ward && (
-                <div className="mb-4 rounded-xl border border-brand-500/30 bg-brand-50 px-4 py-3 text-sm dark:bg-brand-950/40">
-                  Viewing <strong>{data.ward.full_name}</strong>
-                  {data.ward.program_name && ` · ${data.ward.program_name}`}
-                  {data.ward.section_name && ` · Section ${data.ward.section_name}`}
-                  {data.ward.admission_no && ` · ${data.ward.admission_no}`}
+                <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50/70 px-4 py-3 text-sm dark:border-brand-400/20 dark:bg-brand-500/10">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-600 text-white"><HeartHandshake className="h-4 w-4" /></span>
+                  <span>
+                    Viewing <strong className="text-ink-900 dark:text-white">{data.ward.full_name}</strong>
+                    <span className="text-ink-500">
+                      {data.ward.program_name && ` · ${data.ward.program_name}`}
+                      {data.ward.section_name && ` · Section ${data.ward.section_name}`}
+                      {data.ward.admission_no && ` · ${data.ward.admission_no}`}
+                    </span>
+                  </span>
                 </div>
               )}
               <StudentDashboard data={data} />

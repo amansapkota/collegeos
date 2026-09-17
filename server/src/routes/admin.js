@@ -262,4 +262,32 @@ router.get('/reports/attendance-shortfall', can('reports.view', 'attendance.repo
   res.json({ threshold, data });
 }));
 
+// =========================================================================
+// Demo requests from the public product page (platform operator only)
+// =========================================================================
+
+const superOnly = (req, res, next) => (req.isSuper ? next() : next(ApiError.forbidden()));
+
+router.get('/demo-requests', superOnly, asyncHandler(async (req, res) => {
+  const { page, limit, offset } = paginate(req, 25);
+  const status = req.query.status ? V.enum_(req.query.status, ['new', 'contacted', 'closed'], { field: 'Status' }) : null;
+  const whereSql = status ? ' WHERE status = ?' : '';
+  const params = status ? [status] : [];
+  const rows = await db.query(
+    `SELECT id, full_name, email, phone, institution, role_title, student_count, message, status, created_at
+       FROM demo_requests${whereSql} ORDER BY id DESC LIMIT ${limit} OFFSET ${offset}`, params,
+  );
+  const count = await db.one(`SELECT COUNT(*) AS total FROM demo_requests${whereSql}`, params);
+  const fresh = await db.one("SELECT COUNT(*) AS n FROM demo_requests WHERE status = 'new'");
+  res.json({ data: rows, page, limit, total: Number(count.total), newCount: Number(fresh.n) });
+}));
+
+router.patch('/demo-requests/:id', superOnly, asyncHandler(async (req, res) => {
+  const status = V.enum_(req.body.status, ['new', 'contacted', 'closed'], { field: 'Status', required: true });
+  const r = await db.exec('UPDATE demo_requests SET status = ? WHERE id = ?', [status, req.params.id]);
+  if (!r.affectedRows) throw ApiError.notFound('Demo request not found');
+  await audit(req, 'demo_request.status', 'demo_request', req.params.id, { status });
+  res.json({ ok: true });
+}));
+
 module.exports = router;

@@ -3,14 +3,16 @@ import { Link, useParams, useNavigate } from 'react-router-dom';
 import api from '../lib/api';
 import { useList, useFetch } from '../lib/hooks';
 import {
-  PageHeader, Card, Table, Pagination, SearchInput, Modal, Field, Input, Select,
-  Textarea, Checkbox, StatusBadge, Badge, Stat, Loading, ErrorState, EmptyState,
-  Spinner, useToast, ConfirmButton,
+  PageHeader, Card, Table, Pagination, SearchInput, Modal, Field, Input, Select, Checkbox, StatusBadge, Badge, Stat, Loading, ErrorState, EmptyState, Spinner, useToast, ConfirmButton,
 } from '../components/ui';
 import { fmtDate, fmtMoney, fmtPercent, initials, percentTone } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
 import ImportStudents from '../components/ImportStudents';
 import { StudentInsightCard } from '../components/AIWidgets';
+
+import {
+  Award, BookOpen, ChevronLeft, ClipboardCheck, HeartHandshake, Plus, Receipt, Users,
+} from 'lucide-react';
 
 const opts = (rows) => (rows || []).map((r) => ({ value: r.id, label: r.name }));
 
@@ -89,7 +91,7 @@ function AdmitModal({ open, onClose, onDone, lookups }) {
         </>
       )}
     >
-      <form id="admit-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+      <form id="admit-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {error && (
           <div role="alert" className="rounded-lg border border-red-500/40 bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-200 sm:col-span-2">
             {error}
@@ -163,7 +165,7 @@ export function StudentList() {
           <>
             <button type="button" className="btn-secondary" onClick={() => setImporting(true)}>Import CSV</button>
             <button type="button" className="btn-primary" onClick={() => setAdmitting(true)}>
-              <span aria-hidden>＋</span> Admit student
+              <Plus /> Admit student
             </button>
           </>
         )}
@@ -224,7 +226,7 @@ export function StudentList() {
               loading={list.loading}
               empty={(
                 <EmptyState
-                  icon="👨‍🎓"
+                  icon={Users}
                   title="No students yet"
                   message="Admit your first student, or adjust the filters above."
                   action={can('students.manage') && (
@@ -286,7 +288,7 @@ export function StudentDetail() {
   return (
     <>
       <PageHeader
-        breadcrumb={<Link to="/students" className="link">← All students</Link>}
+        breadcrumb={<Link to="/students" className="link inline-flex items-center gap-1"><ChevronLeft className="h-3.5 w-3.5" />All students</Link>}
         title={student.full_name}
         subtitle={`${student.admission_no}${student.program_name ? ` · ${student.program_name}` : ''}${student.section_name ? ` · Section ${student.section_name}` : ''}`}
         actions={(
@@ -336,7 +338,7 @@ export function StudentDetail() {
       </div>
 
       {tab === 'overview' && (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <div className="lg:col-span-2"><StudentInsightCard studentId={student.id} /></div>
           <Card title="Personal details">
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
@@ -397,7 +399,7 @@ export function StudentDetail() {
             ]}
             rows={student.enrollments}
             keyField="id"
-            empty={<EmptyState icon="📚" title="Not enrolled in any course" message="Enrol this student from a class page." />}
+            empty={<EmptyState icon={BookOpen} title="Not enrolled in any course" message="Enrol this student from a class page." />}
           />
         </Card>
       )}
@@ -424,7 +426,7 @@ export function StudentDetail() {
             ]}
             rows={attendance && attendance.courses}
             keyField="offering_id"
-            empty={<EmptyState icon="✔" title="No attendance recorded yet" />}
+            empty={<EmptyState icon={ClipboardCheck} title="No attendance recorded yet" />}
           />
         </Card>
       )}
@@ -445,7 +447,7 @@ export function StudentDetail() {
               { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
             ]}
             rows={student.termResults}
-            empty={<EmptyState icon="🏅" title="No published results yet" />}
+            empty={<EmptyState icon={Award} title="No published results yet" />}
           />
         </Card>
       )}
@@ -464,7 +466,7 @@ export function StudentDetail() {
               { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
             ]}
             rows={statement && statement.invoices}
-            empty={<EmptyState icon="🧾" title="No invoices issued" />}
+            empty={<EmptyState icon={Receipt} title="No invoices issued" />}
           />
         </Card>
       )}
@@ -502,7 +504,7 @@ export function StudentDetail() {
               },
             ]}
             rows={student.guardians}
-            empty={<EmptyState icon="👪" title="No guardian linked" message="Guardians can be given their own portal login." />}
+            empty={<EmptyState icon={HeartHandshake} title="No guardian linked" message="Guardians can be given their own portal login." />}
           />
         </Card>
       )}

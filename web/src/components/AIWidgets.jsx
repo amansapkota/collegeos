@@ -7,6 +7,10 @@ import {
 } from './ui';
 import { fmtPercent } from '../lib/format';
 
+import {
+  ArrowRight, Check, Circle, Sparkles, TrendingUp, TriangleAlert,
+} from 'lucide-react';
+
 const KIND_LABELS = {
   mcq: 'Multiple choice', multi: 'Multiple answers', truefalse: 'True / false', short: 'Short answer', long: 'Long answer',
 };
@@ -83,7 +87,7 @@ export function AIQuestionGenerator({ open, onClose, onSaved }) {
         <>
           <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
           <button type="button" className="btn-primary" onClick={generate} disabled={busy || !form.kinds.length || (!form.topic && !form.material_id)}>
-            {busy ? <><Spinner className="h-4 w-4" /> Writing questions…</> : '✦ Generate'}
+            {busy ? <><Spinner className="h-4 w-4" /> Writing questions…</> : <><Sparkles className="h-4 w-4" /> Generate</>}
           </button>
         </>
       )}
@@ -95,7 +99,7 @@ export function AIQuestionGenerator({ open, onClose, onSaved }) {
       )}
 
       {!preview ? (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Course">
             <Select value={form.course_id || ''} onChange={set('course_id')} placeholder="Not tied to a course"
               options={((courses.data && courses.data.data) || []).map((c) => ({ value: c.id, label: `${c.code} — ${c.title}` }))} />
@@ -161,7 +165,7 @@ export function AIQuestionGenerator({ open, onClose, onSaved }) {
                       <ul className="mt-2 space-y-1 text-sm">
                         {options.map((o, oi) => (
                           <li key={oi} className={correct.has(oi) ? 'font-medium text-emerald-700 dark:text-emerald-400' : 'text-ink-600 dark:text-ink-300'}>
-                            {correct.has(oi) ? '✓' : '○'} {o}
+                            {correct.has(oi) ? <Check className="mr-1.5 inline h-4 w-4 align-[-3px]" /> : <Circle className="mr-1.5 inline h-3.5 w-3.5 align-[-2px]" />}{o}
                           </li>
                         ))}
                       </ul>
@@ -205,7 +209,7 @@ export function StudentInsightCard({ studentId, title = 'AI progress insight', a
 
   return (
     <Card
-      title={<span className="flex items-center gap-2"><span className="text-brand-500" aria-hidden>✦</span>{title}</span>}
+      title={<span className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-brand-500" aria-hidden />{title}</span>}
       actions={(
         <button type="button" className="btn-secondary btn-sm" onClick={run} disabled={busy}>
           {busy ? <><Spinner className="h-3.5 w-3.5" /> Analysing…</> : state ? 'Refresh' : 'Analyse'}
@@ -227,15 +231,15 @@ export function StudentInsightCard({ studentId, title = 'AI progress insight', a
           </div>
           <p className="leading-relaxed text-ink-700 dark:text-ink-200">{state.insight.summary}</p>
           {[
-            ['Strengths', state.insight.strengths, 'text-emerald-600 dark:text-emerald-400', '▲'],
-            ['Concerns', state.insight.concerns, 'text-amber-600 dark:text-amber-400', '●'],
-            ['Recommendations', state.insight.recommendations, 'text-brand-600 dark:text-brand-300', '→'],
-          ].map(([label, items, color, mark]) => (items && items.length ? (
+            ['Strengths', state.insight.strengths, 'text-emerald-600 dark:text-emerald-400', TrendingUp],
+            ['Concerns', state.insight.concerns, 'text-amber-600 dark:text-amber-400', TriangleAlert],
+            ['Recommendations', state.insight.recommendations, 'text-brand-600 dark:text-brand-300', ArrowRight],
+          ].map(([label, items, color, Mark]) => (items && items.length ? (
             <div key={label}>
               <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-500">{label}</p>
               <ul className="space-y-1">
                 {items.map((it, i) => (
-                  <li key={i} className="flex gap-2"><span className={color} aria-hidden>{mark}</span><span>{it}</span></li>
+                  <li key={i} className="flex gap-2"><Mark className={`mt-0.5 h-4 w-4 shrink-0 ${color}`} aria-hidden /><span>{it}</span></li>
                 ))}
               </ul>
             </div>
@@ -279,7 +283,7 @@ export function ReportSummaryCard() {
   return (
     <Card
       className="mb-4"
-      title={<span className="flex items-center gap-2"><span className="text-brand-500" aria-hidden>✦</span>AI management summary</span>}
+      title={<span className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-brand-500" aria-hidden />AI management summary</span>}
       actions={(
         <button type="button" className="btn-primary btn-sm" onClick={run} disabled={busy}>
           {busy ? <><Spinner className="h-3.5 w-3.5" /> Writing…</> : summary ? 'Regenerate' : 'Generate summary'}
@@ -289,7 +293,7 @@ export function ReportSummaryCard() {
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {!summary && !error && <p className="text-sm text-ink-500">A one-page briefing on enrolment, fees, attendance and results, written from the live figures.</p>}
       {summary && (
-        <div className="grid gap-4 text-sm lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 text-sm lg:grid-cols-3">
           <p className="text-base font-medium text-ink-900 dark:text-white lg:col-span-3">{summary.headline}</p>
           {[['Highlights', summary.highlights], ['Risks', summary.risks], ['Recommended actions', summary.actions]].map(([label, items]) => (
             <div key={label}>
@@ -309,7 +313,7 @@ export function AskAIButton({ material, className = 'btn-secondary btn-sm' }) {
   if (!available || !material || !material.file_path || !/pdf|text/.test(material.mime_type || '')) return null;
   return (
     <button type="button" className={className} onClick={() => open({ material: { id: material.id, title: material.title } })}>
-      ✦ Ask AI
+      <Sparkles /> Ask AI
     </button>
   );
 }

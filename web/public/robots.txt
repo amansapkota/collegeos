@@ -1,0 +1,12 @@
+# Astra College OS
+# Only the product page is public. Everything else is the signed-in app.
+User-agent: *
+Allow: /$
+Allow: /site/
+Allow: /favicon.svg
+Disallow: /api/
+Disallow: /login
+Disallow: /reset-password
+Disallow: /dashboard
+
+Sitemap: https://lms.astracloud.com.np/sitemap.xml

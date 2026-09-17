@@ -75,7 +75,7 @@ function PayOnlineModal({ open, onClose, invoice, cfg }) {
         <Field label="Amount to pay (NPR)" hint="You can pay part of the balance now and the rest later.">
           <Input type="number" min="10" max={invoice.balance} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </Field>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {GATEWAYS.filter((g) => cfg[g.key]).map((g) => (
             <button
               key={g.key}

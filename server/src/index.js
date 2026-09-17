@@ -105,6 +105,9 @@ app.use('/api/pay', require('./routes/pay').publicRouter);
 app.use('/api/files/doc', require('./routes/docs'));
 app.use('/api/files', require('./routes/files'));
 
+// The public product page posts demo requests here without a session.
+app.use('/api/public', require('./routes/public'));
+
 // --- Authenticated API -----------------------------------------------------
 
 const api = express.Router();
@@ -145,10 +148,20 @@ if (fs.existsSync(WEB_DIR)) {
     res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(WEB_DIR, 'sw.js'));
   });
+  // The product page at / is plain pre-rendered HTML so search engines and
+  // link previews read the full content without running the app.
+  app.get('/', (req, res) => {
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.sendFile(path.join(WEB_DIR, 'home.html'));
+  });
+  app.get(['/home.html', '/index.html'], (req, res) => res.redirect(301, '/'));
   app.use(express.static(WEB_DIR, { index: false, maxAge: '1h' }));
 
+  // Everything else is the signed-in app: nothing there is meant for search
+  // results, and the header covers deep links that the robots file cannot.
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api/')) return next();
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     return res.sendFile(path.join(WEB_DIR, 'index.html'));
   });
 } else {

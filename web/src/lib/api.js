@@ -164,6 +164,7 @@ export const api = {
   get: (path, query, opts) => request('GET', path, { query, ...opts }),
   post: (path, body, opts) => request('POST', path, { body, ...opts }),
   put: (path, body, opts) => request('PUT', path, { body, ...opts }),
+  patch: (path, body, opts) => request('PATCH', path, { body, ...opts }),
   del: (path, opts) => request('DELETE', path, opts),
   upload: (path, formData, method = 'POST') => request(method, path, { body: formData, isForm: true }),
   stream,

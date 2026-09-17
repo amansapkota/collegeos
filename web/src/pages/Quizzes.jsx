@@ -12,6 +12,10 @@ import { useAuth } from '../context/AuthContext';
 import { useAI } from '../context/AIContext';
 import { AIQuestionGenerator } from '../components/AIWidgets';
 
+import {
+  ChevronLeft, Circle, CircleDot, Database, ListChecks, Lock, NotebookPen, Plus, Sparkles, Users, X,
+} from 'lucide-react';
+
 function useMyClasses() {
   const { can } = useAuth();
   const { data } = useFetch('/offerings', { mine: can('offerings.manage') ? undefined : 'true', limit: 200 });
@@ -122,10 +126,10 @@ export function QuestionBank() {
         actions={can('questions.manage') && (
           <>
             {aiAvailable && (
-              <button type="button" className="btn-secondary" onClick={() => setGenerating(true)}>✦ Generate with AI</button>
+              <button type="button" className="btn-secondary" onClick={() => setGenerating(true)}><Sparkles /> Generate with AI</button>
             )}
             <button type="button" className="btn-primary" onClick={openNew}>
-              <span aria-hidden>＋</span> Add question
+              <Plus /> Add question
             </button>
           </>
         )}
@@ -201,7 +205,7 @@ export function QuestionBank() {
               rows={list.rows}
               empty={(
                 <EmptyState
-                  icon="🗃"
+                  icon={Database}
                   title="The bank is empty"
                   message="Add questions once and reuse them across quizzes and papers."
                   action={can('questions.manage') && (
@@ -229,7 +233,7 @@ export function QuestionBank() {
           </>
         )}
       >
-        <form id="q-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+        <form id="q-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {error && (
             <div role="alert" className="rounded-lg border border-red-500/40 bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-200 sm:col-span-2">
               {error}
@@ -280,7 +284,7 @@ export function QuestionBank() {
                         }}
                         aria-label="Remove option"
                       >
-                        ✕
+                        <X className="h-4 w-4" />
                       </button>
                     )}
                   </div>
@@ -364,7 +368,7 @@ export function QuizList() {
         subtitle={isStudent ? 'Online quizzes set for your classes.' : 'Build a quiz from the question bank and publish it to a class.'}
         actions={can('quizzes.manage') && (
           <button type="button" className="btn-primary" onClick={() => setOpen(true)}>
-            <span aria-hidden>＋</span> New quiz
+            <Plus /> New quiz
           </button>
         )}
       />
@@ -424,7 +428,7 @@ export function QuizList() {
               rows={list.rows}
               empty={(
                 <EmptyState
-                  icon="❓"
+                  icon={ListChecks}
                   title="No quizzes"
                   message={isStudent ? 'Nothing has been set for your classes yet.' : 'Create a quiz and add questions from the bank.'}
                   action={can('quizzes.manage') && (
@@ -452,7 +456,7 @@ export function QuizList() {
           </>
         )}
       >
-        <form id="quiz-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+        <form id="quiz-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {error && (
             <div role="alert" className="rounded-lg border border-red-500/40 bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-200 sm:col-span-2">
               {error}
@@ -536,7 +540,7 @@ export function QuizDetail() {
     return (
       <>
         <PageHeader
-          breadcrumb={<Link to="/quizzes" className="link">← All quizzes</Link>}
+          breadcrumb={<Link to="/quizzes" className="link inline-flex items-center gap-1"><ChevronLeft className="h-3.5 w-3.5" />All quizzes</Link>}
           title={q.title}
           subtitle={`${q.course_code} — ${q.course_title}`}
         />
@@ -548,7 +552,7 @@ export function QuizDetail() {
           <Stat label="Attempts" value={`${attemptsUsed} / ${q.attempts_allowed}`} />
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <Card title="Before you start" className="lg:col-span-2">
             {q.description && <p className="mb-3 whitespace-pre-wrap text-sm text-ink-700 dark:text-ink-200">{q.description}</p>}
             <ul className="space-y-1.5 text-sm text-ink-600 dark:text-ink-300">
@@ -590,7 +594,7 @@ export function QuizDetail() {
                 },
               ]}
               rows={q.attempts}
-              empty={<EmptyState icon="📝" title="Not attempted yet" />}
+              empty={<EmptyState icon={NotebookPen} title="Not attempted yet" />}
             />
           </Card>
         </div>
@@ -602,7 +606,7 @@ export function QuizDetail() {
   return (
     <>
       <PageHeader
-        breadcrumb={<Link to="/quizzes" className="link">← All quizzes</Link>}
+        breadcrumb={<Link to="/quizzes" className="link inline-flex items-center gap-1"><ChevronLeft className="h-3.5 w-3.5" />All quizzes</Link>}
         title={q.title}
         subtitle={`${q.course_code} — ${q.course_title}`}
         actions={can('quizzes.manage') && (
@@ -629,7 +633,7 @@ export function QuizDetail() {
         />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card title="Questions" bodyClass="">
           <Table
             keyField="quiz_question_id"
@@ -646,7 +650,7 @@ export function QuizDetail() {
             rows={q.questions}
             empty={(
               <EmptyState
-                icon="🗃"
+                icon={Database}
                 title="No questions on this quiz"
                 message="Pick questions from the bank. Once a student has attempted it, the list is locked."
                 action={can('quizzes.manage') && (
@@ -678,7 +682,7 @@ export function QuizDetail() {
               },
             ]}
             rows={q.attempts}
-            empty={<EmptyState icon="👥" title="Nobody has attempted this yet" />}
+            empty={<EmptyState icon={Users} title="Nobody has attempted this yet" />}
           />
         </Card>
       </div>
@@ -771,7 +775,7 @@ function QuestionPicker({ open, onClose, quiz, onDone }) {
           { key: 'marks', header: 'Marks', className: 'tabular-nums' },
         ]}
         rows={list.rows}
-        empty={<EmptyState icon="🗃" title="No questions in the bank" message="Add some in the question bank first." />}
+        empty={<EmptyState icon={Database} title="No questions in the bank" message="Add some in the question bank first." />}
       />
       <Pagination page={list.page} limit={list.limit} total={list.total} onPage={list.setPage} />
     </Modal>
@@ -881,7 +885,7 @@ export function QuizAttempt() {
       </div>
 
       {!current ? (
-        <Card><EmptyState icon="❓" title="This quiz has no questions" /></Card>
+        <Card><EmptyState icon={ListChecks} title="This quiz has no questions" /></Card>
       ) : (
         <Card>
           <p className="text-[15px] font-medium leading-relaxed text-ink-900 dark:text-white">
@@ -1001,7 +1005,7 @@ export function QuizReview() {
   return (
     <>
       <PageHeader
-        breadcrumb={<Link to={`/quizzes/${id}`} className="link">← Back to quiz</Link>}
+        breadcrumb={<Link to={`/quizzes/${id}`} className="link inline-flex items-center gap-1"><ChevronLeft className="h-3.5 w-3.5" />Back to quiz</Link>}
         title={a.title}
         subtitle={hasRole('student') ? `Attempt ${a.attempt_no}` : `${a.full_name} · attempt ${a.attempt_no}`}
         actions={<StatusBadge status={a.status} />}
@@ -1010,7 +1014,7 @@ export function QuizReview() {
       {!data.resultsAvailable ? (
         <Card>
           <EmptyState
-            icon="🔒"
+            icon={Lock}
             title="Results are not available yet"
             message="Your teacher has set this quiz to release results later."
           />
@@ -1064,7 +1068,7 @@ export function QuizReview() {
                                   : 'border-ink-200 dark:border-ink-700'
                             }`}
                           >
-                            <span className="mr-2 opacity-70">{chosen ? '●' : '○'}</span>
+                            <span className="mr-2 inline-flex align-[-3px] opacity-80">{chosen ? <CircleDot className="h-4 w-4" /> : <Circle className="h-4 w-4" />}</span>
                             {opt}
                             {right && <span className="ml-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">correct</span>}
                           </li>

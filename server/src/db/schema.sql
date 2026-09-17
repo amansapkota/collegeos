@@ -1155,3 +1155,22 @@ CREATE TABLE IF NOT EXISTS ai_usage (
   CONSTRAINT fk_ai_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
   INDEX idx_ai_user_day (user_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- v3: demo requests from the public product page ---------------------------
+
+CREATE TABLE IF NOT EXISTS demo_requests (
+  id           BIGINT AUTO_INCREMENT PRIMARY KEY,
+  full_name    VARCHAR(150) NOT NULL,
+  email        VARCHAR(190) NOT NULL,
+  phone        VARCHAR(40)  NULL,
+  institution  VARCHAR(200) NOT NULL,
+  role_title   VARCHAR(120) NULL,
+  student_count VARCHAR(40) NULL,
+  message      TEXT NULL,
+  status       ENUM('new','contacted','closed') NOT NULL DEFAULT 'new',
+  ip           VARCHAR(64)  NULL,
+  user_agent   VARCHAR(255) NULL,
+  created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_demo_status (status, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

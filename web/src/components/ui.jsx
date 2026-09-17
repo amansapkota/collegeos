@@ -1,12 +1,32 @@
 import {
-  createContext, useContext, useState, useCallback, useEffect, useRef,
+  createContext, useContext, useState, useCallback, useEffect,
 } from 'react';
+import {
+  CircleCheck, CircleAlert, Info, X, Inbox, TriangleAlert, Loader2, Search, ChevronLeft, ChevronRight,
+} from 'lucide-react';
+
+// Icons are passed around as components (`icon={GraduationCap}`), never as
+// strings, so every glyph in the product comes from one consistent set.
+function renderIcon(icon, className) {
+  if (!icon) return null;
+  if (typeof icon === 'function' || (typeof icon === 'object' && icon.$$typeof)) {
+    const Icon = icon;
+    return <Icon className={className} strokeWidth={1.75} aria-hidden />;
+  }
+  return null;
+}
 
 // ---------------------------------------------------------------------------
 // Toasts
 // ---------------------------------------------------------------------------
 
 const ToastContext = createContext(null);
+
+const TOAST_STYLE = {
+  success: { icon: CircleCheck, ring: 'ring-emerald-500/25', iconClass: 'text-emerald-500' },
+  error: { icon: CircleAlert, ring: 'ring-red-500/25', iconClass: 'text-red-500' },
+  info: { icon: Info, ring: 'ring-brand-500/25', iconClass: 'text-brand-500' },
+};
 
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
@@ -27,28 +47,27 @@ export function ToastProvider({ children }) {
     info: (m) => push(m, 'info'),
   };
 
-  const tones = {
-    success: 'border-emerald-500/40 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-100',
-    error: 'border-red-500/40 bg-red-50 text-red-900 dark:bg-red-950/60 dark:text-red-100',
-    info: 'border-brand-500/40 bg-brand-50 text-brand-900 dark:bg-brand-950/70 dark:text-brand-50',
-  };
-
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[100] flex flex-col items-center gap-2 p-4 sm:items-end">
-        {toasts.map((t) => (
-          <div
-            key={t.id}
-            role="status"
-            className={`pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-pop animate-fade-in ${tones[t.tone]}`}
-          >
-            <span className="flex-1 leading-snug">{t.message}</span>
-            <button type="button" onClick={() => dismiss(t.id)} className="opacity-60 hover:opacity-100" aria-label="Dismiss">
-              &times;
-            </button>
-          </div>
-        ))}
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-[100] flex flex-col items-center gap-2 p-4 sm:left-auto sm:right-0 sm:items-end">
+        {toasts.map((t) => {
+          const style = TOAST_STYLE[t.tone] || TOAST_STYLE.info;
+          const Icon = style.icon;
+          return (
+            <div
+              key={t.id}
+              role="status"
+              className={`pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl bg-white px-4 py-3 text-sm text-ink-800 shadow-pop ring-1 ${style.ring} animate-fade-in dark:bg-ink-850 dark:text-ink-100`}
+            >
+              <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${style.iconClass}`} strokeWidth={2} aria-hidden />
+              <span className="flex-1 leading-snug">{t.message}</span>
+              <button type="button" onClick={() => dismiss(t.id)} className="-mr-1 rounded-md p-0.5 text-ink-400 hover:text-ink-700 dark:hover:text-ink-200" aria-label="Dismiss">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          );
+        })}
       </div>
     </ToastContext.Provider>
   );
@@ -64,29 +83,53 @@ export function useToast() {
 // Layout primitives
 // ---------------------------------------------------------------------------
 
-export function PageHeader({ title, subtitle, actions, breadcrumb }) {
+export function PageHeader({ title, subtitle, actions, breadcrumb, icon }) {
   return (
-    <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0">
-        {breadcrumb && <div className="mb-1 text-xs text-ink-500">{breadcrumb}</div>}
-        <h1 className="truncate text-xl font-semibold tracking-tight text-ink-900 dark:text-white sm:text-2xl">
-          {title}
-        </h1>
-        {subtitle && <p className="mt-1 text-sm text-ink-500 dark:text-ink-400">{subtitle}</p>}
+    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex min-w-0 items-start gap-3.5">
+        {icon && (
+          <span className="mt-0.5 hidden h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-[0_8px_20px_-8px_rgba(11,88,224,0.7)] sm:grid">
+            {renderIcon(icon, 'h-5 w-5')}
+          </span>
+        )}
+        <div className="min-w-0">
+          {breadcrumb && <div className="mb-1.5 text-xs font-medium text-ink-500">{breadcrumb}</div>}
+          <h1 className="truncate text-2xl font-semibold tracking-tight text-ink-900 dark:text-white sm:text-[1.7rem]">
+            {title}
+          </h1>
+          {subtitle && <p className="mt-1 max-w-3xl text-sm text-ink-500 dark:text-ink-400">{subtitle}</p>}
+        </div>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
 
-export function Card({ title, subtitle, actions, children, className = '', bodyClass = 'card-pad' }) {
+// A back link for detail pages, used as a PageHeader breadcrumb.
+export function BackLink({ to, children, LinkComponent }) {
+  const L = LinkComponent;
+  return (
+    <L to={to} className="inline-flex items-center gap-1 text-ink-500 transition hover:text-brand-600 dark:hover:text-brand-300">
+      <ChevronLeft className="h-3.5 w-3.5" /> {children}
+    </L>
+  );
+}
+
+export function Card({ title, subtitle, actions, children, className = '', bodyClass = 'card-pad', icon }) {
   return (
     <section className={`card ${className}`}>
       {(title || actions) && (
-        <header className="flex items-center justify-between gap-3 border-b border-ink-200 px-4 py-3 dark:border-ink-800 sm:px-5">
-          <div className="min-w-0">
-            {title && <h2 className="truncate text-sm font-semibold text-ink-900 dark:text-white">{title}</h2>}
-            {subtitle && <p className="mt-0.5 truncate text-xs text-ink-500">{subtitle}</p>}
+        <header className="flex items-center justify-between gap-3 border-b border-ink-100 px-5 py-4 dark:border-white/[0.06] sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            {icon && (
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300">
+                {renderIcon(icon, 'h-4 w-4')}
+              </span>
+            )}
+            <div className="min-w-0">
+              {title && <h2 className="truncate text-[15px] font-semibold text-ink-900 dark:text-white">{title}</h2>}
+              {subtitle && <p className="mt-0.5 truncate text-xs text-ink-500">{subtitle}</p>}
+            </div>
           </div>
           {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
         </header>
@@ -96,21 +139,27 @@ export function Card({ title, subtitle, actions, children, className = '', bodyC
   );
 }
 
+const STAT_TONES = {
+  default: { value: 'text-ink-900 dark:text-white', chip: 'bg-ink-100 text-ink-600 dark:bg-white/[0.06] dark:text-ink-300' },
+  good: { value: 'text-emerald-600 dark:text-emerald-400', chip: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400' },
+  warn: { value: 'text-amber-600 dark:text-amber-400', chip: 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400' },
+  bad: { value: 'text-red-600 dark:text-red-400', chip: 'bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400' },
+  brand: { value: 'text-brand-600 dark:text-brand-300', chip: 'bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300' },
+};
+
 export function Stat({ label, value, hint, tone = 'default', icon }) {
-  const tones = {
-    default: 'text-ink-900 dark:text-white',
-    good: 'text-emerald-600 dark:text-emerald-400',
-    warn: 'text-amber-600 dark:text-amber-400',
-    bad: 'text-red-600 dark:text-red-400',
-    brand: 'text-brand-600 dark:text-brand-300',
-  };
+  const t = STAT_TONES[tone] || STAT_TONES.default;
   return (
-    <div className="card card-pad">
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-[12px] font-medium uppercase tracking-wide text-ink-500">{label}</p>
-        {icon && <span className="text-ink-400" aria-hidden>{icon}</span>}
+    <div className="card group relative overflow-hidden p-5 transition duration-200 hover:-translate-y-0.5 hover:shadow-pop">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-[13px] font-medium text-ink-500 dark:text-ink-400">{label}</p>
+        {icon && (
+          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${t.chip}`}>
+            {renderIcon(icon, 'h-[18px] w-[18px]')}
+          </span>
+        )}
       </div>
-      <p className={`mt-2 text-2xl font-semibold tabular-nums tracking-tight ${tones[tone]}`}>
+      <p className={`mt-2 text-[1.65rem] font-semibold leading-tight tracking-tight tabular-nums ${t.value}`}>
         {value === null || value === undefined || value === '' ? '—' : value}
       </p>
       {hint && <p className="mt-1 text-xs text-ink-500">{hint}</p>}
@@ -118,19 +167,27 @@ export function Stat({ label, value, hint, tone = 'default', icon }) {
   );
 }
 
-export function Badge({ children, tone = 'gray' }) {
-  const tones = {
-    gray: 'bg-ink-100 text-ink-700 dark:bg-ink-800 dark:text-ink-300',
-    green: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
-    red: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
-    amber: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
-    blue: 'bg-brand-100 text-brand-800 dark:bg-brand-950 dark:text-brand-200',
-    cyan: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300',
-  };
-  return <span className={`badge ${tones[tone] || tones.gray}`}>{children}</span>;
+const BADGE_TONES = {
+  gray: 'bg-ink-100 text-ink-700 ring-ink-200/60 dark:bg-white/[0.06] dark:text-ink-300 dark:ring-white/10',
+  green: 'bg-emerald-50 text-emerald-700 ring-emerald-600/15 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/20',
+  red: 'bg-red-50 text-red-700 ring-red-600/15 dark:bg-red-500/10 dark:text-red-300 dark:ring-red-400/20',
+  amber: 'bg-amber-50 text-amber-800 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/20',
+  blue: 'bg-brand-50 text-brand-700 ring-brand-600/15 dark:bg-brand-500/10 dark:text-brand-200 dark:ring-brand-400/20',
+  cyan: 'bg-cyan-50 text-cyan-800 ring-cyan-600/15 dark:bg-cyan-500/10 dark:text-cyan-300 dark:ring-cyan-400/20',
+};
+const DOT = {
+  gray: 'bg-ink-400', green: 'bg-emerald-500', red: 'bg-red-500', amber: 'bg-amber-500', blue: 'bg-brand-500', cyan: 'bg-cyan-500',
+};
+
+export function Badge({ children, tone = 'gray', dot = false }) {
+  return (
+    <span className={`badge ${BADGE_TONES[tone] || BADGE_TONES.gray}`}>
+      {dot && <span className={`h-1.5 w-1.5 rounded-full ${DOT[tone] || DOT.gray}`} aria-hidden />}
+      {children}
+    </span>
+  );
 }
 
-// Maps the status strings used across the API onto a consistent colour.
 const STATUS_TONES = {
   active: 'green', published: 'green', paid: 'green', approved: 'green', present: 'green',
   returned: 'green', confirmed: 'green', resolved: 'green', graded: 'green', completed: 'green',
@@ -139,13 +196,13 @@ const STATUS_TONES = {
   draft: 'gray', planned: 'gray', pending: 'amber', unpaid: 'amber', late: 'amber',
   open: 'amber', waiting: 'amber', on_leave: 'amber', excused: 'cyan',
   overdue: 'red', absent: 'red', failed: 'red', rejected: 'red', cancelled: 'red',
-  suspended: 'red', inactive: 'gray', dropped: 'red', lost: 'red', expired: 'gray',
+  suspended: 'red', inactive: 'gray', dropped: 'red', lost: 'red', expired: 'gray', refunded: 'gray',
 };
 
 export function StatusBadge({ status }) {
   if (!status) return null;
   const label = String(status).replace(/_/g, ' ');
-  return <Badge tone={STATUS_TONES[status] || 'gray'}>{label}</Badge>;
+  return <Badge tone={STATUS_TONES[status] || 'gray'} dot>{label}</Badge>;
 }
 
 // ---------------------------------------------------------------------------
@@ -153,45 +210,47 @@ export function StatusBadge({ status }) {
 // ---------------------------------------------------------------------------
 
 export function Spinner({ className = 'h-5 w-5' }) {
-  return (
-    <svg className={`animate-spin ${className}`} viewBox="0 0 24 24" fill="none" aria-hidden>
-      <circle className="opacity-20" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
-      <path className="opacity-90" fill="currentColor" d="M12 2a10 10 0 0 1 10 10h-3a7 7 0 0 0-7-7V2Z" />
-    </svg>
-  );
+  return <Loader2 className={`animate-spin ${className}`} aria-hidden />;
 }
 
 export function Loading({ label = 'Loading', rows = 3 }) {
   return (
-    <div className="space-y-2.5 py-2" aria-busy="true" aria-label={label}>
+    <div className="space-y-3 py-2" aria-busy="true" aria-label={label}>
       {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="skeleton h-9 w-full" style={{ opacity: 1 - i * 0.18 }} />
+        <div key={i} className="skeleton h-10 w-full" style={{ opacity: 1 - i * 0.14 }} />
       ))}
     </div>
   );
 }
 
-export function EmptyState({ title, message, action, icon = '📭' }) {
+export function EmptyState({ title, message, action, icon = Inbox }) {
   return (
-    <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-      <div className="mb-3 text-3xl opacity-70" aria-hidden>{icon}</div>
-      <p className="text-sm font-medium text-ink-800 dark:text-ink-200">{title}</p>
+    <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
+      <div className="relative mb-4">
+        <div className="absolute inset-0 rounded-2xl bg-brand-500/20 blur-xl" aria-hidden />
+        <div className="relative grid h-14 w-14 place-items-center rounded-2xl border border-ink-200 bg-gradient-to-b from-white to-ink-50 text-brand-600 shadow-card dark:border-white/10 dark:from-ink-800 dark:to-ink-900 dark:text-brand-300">
+          {renderIcon(icon, 'h-6 w-6') || <Inbox className="h-6 w-6" aria-hidden />}
+        </div>
+      </div>
+      <p className="text-[15px] font-semibold text-ink-900 dark:text-ink-100">{title}</p>
       {message && <p className="mt-1 max-w-sm text-sm text-ink-500">{message}</p>}
-      {action && <div className="mt-4">{action}</div>}
+      {action && <div className="mt-5">{action}</div>}
     </div>
   );
 }
 
 export function ErrorState({ error, onRetry }) {
   return (
-    <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
-      <div className="mb-2 text-2xl" aria-hidden>⚠️</div>
-      <p className="text-sm font-medium text-ink-800 dark:text-ink-200">Could not load this</p>
+    <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
+      <div className="mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400">
+        <TriangleAlert className="h-6 w-6" aria-hidden />
+      </div>
+      <p className="text-[15px] font-semibold text-ink-900 dark:text-ink-100">Could not load this</p>
       <p className="mt-1 max-w-md text-sm text-ink-500">
         {error && error.message ? error.message : String(error || 'Unknown error')}
       </p>
       {onRetry && (
-        <button type="button" className="btn-secondary mt-4" onClick={onRetry}>Try again</button>
+        <button type="button" className="btn-secondary mt-5" onClick={onRetry}>Try again</button>
       )}
     </div>
   );
@@ -202,8 +261,6 @@ export function ErrorState({ error, onRetry }) {
 // ---------------------------------------------------------------------------
 
 export function Modal({ open, onClose, title, children, footer, size = 'md' }) {
-  const ref = useRef(null);
-
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
@@ -222,25 +279,22 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
+      <div className="absolute inset-0 bg-ink-950/50 backdrop-blur-sm animate-fade-in" onClick={onClose} aria-hidden />
       <div
-        className="absolute inset-0 bg-ink-950/60 backdrop-blur-sm"
-        onClick={onClose}
-        aria-hidden
-      />
-      <div
-        ref={ref}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
-        className={`relative z-10 flex max-h-[92vh] w-full ${sizes[size]} flex-col rounded-t-2xl border border-ink-200 bg-white shadow-pop animate-fade-in dark:border-ink-800 dark:bg-ink-900 sm:rounded-2xl`}
+        aria-label={typeof title === 'string' ? title : undefined}
+        className={`relative z-10 flex max-h-[92vh] w-full ${sizes[size]} flex-col overflow-hidden rounded-t-3xl border border-ink-200 bg-white shadow-pop animate-page dark:border-white/10 dark:bg-ink-900 sm:rounded-3xl`}
       >
-        <header className="flex items-center justify-between gap-3 border-b border-ink-200 px-5 py-3.5 dark:border-ink-800">
-          <h2 className="text-sm font-semibold text-ink-900 dark:text-white">{title}</h2>
-          <button type="button" onClick={onClose} className="btn-ghost btn-sm" aria-label="Close">&times;</button>
+        <header className="flex items-center justify-between gap-3 border-b border-ink-100 px-6 py-4 dark:border-white/[0.06]">
+          <h2 className="text-base font-semibold text-ink-900 dark:text-white">{title}</h2>
+          <button type="button" onClick={onClose} className="btn-icon -mr-2" aria-label="Close">
+            <X />
+          </button>
         </header>
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
         {footer && (
-          <footer className="flex items-center justify-end gap-2 border-t border-ink-200 px-5 py-3 dark:border-ink-800">
+          <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-ink-100 bg-ink-50/60 px-6 py-3.5 dark:border-white/[0.06] dark:bg-white/[0.02]">
             {footer}
           </footer>
         )}
@@ -292,8 +346,8 @@ export function Field({ label, children, hint, error, required, className = '' }
       )}
       {children}
       {error
-        ? <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>
-        : hint && <p className="mt-1 text-xs text-ink-500">{hint}</p>}
+        ? <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">{error}</p>
+        : hint && <p className="mt-1.5 text-xs text-ink-500">{hint}</p>}
     </div>
   );
 }
@@ -308,7 +362,7 @@ export function Textarea(props) {
 
 export function Select({ options = [], placeholder, children, ...props }) {
   return (
-    <select {...props} className={`input ${props.className || ''}`}>
+    <select {...props} className={`input appearance-auto pr-8 ${props.className || ''}`}>
       {placeholder !== undefined && <option value="">{placeholder}</option>}
       {options.map((o) => (
         <option key={o.value ?? o.id} value={o.value ?? o.id}>{o.label ?? o.name}</option>
@@ -320,7 +374,7 @@ export function Select({ options = [], placeholder, children, ...props }) {
 
 export function Checkbox({ label, ...props }) {
   return (
-    <label className="inline-flex cursor-pointer select-none items-center gap-2 text-sm">
+    <label className="inline-flex cursor-pointer select-none items-center gap-2.5 text-sm">
       <input
         type="checkbox"
         {...props}
@@ -336,15 +390,15 @@ export function Checkbox({ label, ...props }) {
 // ---------------------------------------------------------------------------
 
 export function Table({ columns, rows, keyField = 'id', empty, loading, onRowClick, footer }) {
-  if (loading) return <div className="p-4"><Loading rows={5} /></div>;
+  if (loading) return <div className="p-5"><Loading rows={5} /></div>;
   if (!rows || !rows.length) {
     return empty || <EmptyState title="Nothing here yet" message="Records will appear once they are added." />;
   }
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[640px] border-collapse">
-        <thead className="border-b border-ink-200 dark:border-ink-800">
-          <tr>
+        <thead>
+          <tr className="border-b border-ink-100 dark:border-white/[0.06]">
             {columns.map((c) => (
               <th key={c.key} className={`th ${c.className || ''}`} style={c.width ? { width: c.width } : undefined}>
                 {c.header}
@@ -352,7 +406,7 @@ export function Table({ columns, rows, keyField = 'id', empty, loading, onRowCli
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-ink-100 dark:divide-ink-800/70">
+        <tbody className="divide-y divide-ink-100 dark:divide-white/[0.05]">
           {rows.map((row) => (
             <tr
               key={row[keyField]}
@@ -367,7 +421,7 @@ export function Table({ columns, rows, keyField = 'id', empty, loading, onRowCli
             </tr>
           ))}
         </tbody>
-        {footer && <tfoot className="border-t border-ink-200 dark:border-ink-800">{footer}</tfoot>}
+        {footer && <tfoot className="border-t border-ink-200 dark:border-white/[0.06]">{footer}</tfoot>}
       </table>
     </div>
   );
@@ -379,17 +433,17 @@ export function Pagination({ page, limit, total, onPage }) {
   const from = (page - 1) * limit + 1;
   const to = Math.min(page * limit, total);
   return (
-    <div className="flex items-center justify-between gap-3 border-t border-ink-200 px-4 py-2.5 text-sm dark:border-ink-800">
+    <div className="flex items-center justify-between gap-3 border-t border-ink-100 px-5 py-3 text-sm dark:border-white/[0.06]">
       <p className="text-xs text-ink-500">
-        {from}–{to} of {total}
+        Showing <span className="font-medium text-ink-700 dark:text-ink-300">{from}–{to}</span> of {total}
       </p>
       <div className="flex items-center gap-1">
         <button type="button" className="btn-secondary btn-sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>
-          Previous
+          <ChevronLeft /> Previous
         </button>
-        <span className="px-2 text-xs text-ink-500 tabular-nums">{page} / {pages}</span>
+        <span className="px-2 text-xs tabular-nums text-ink-500">{page} / {pages}</span>
         <button type="button" className="btn-secondary btn-sm" disabled={page >= pages} onClick={() => onPage(page + 1)}>
-          Next
+          Next <ChevronRight />
         </button>
       </div>
     </div>
@@ -399,13 +453,13 @@ export function Pagination({ page, limit, total, onPage }) {
 export function SearchInput({ value, onChange, placeholder = 'Search…', className = '' }) {
   return (
     <div className={`relative ${className}`}>
-      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" aria-hidden>⌕</span>
+      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" aria-hidden />
       <input
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="input pl-8"
+        className="input pl-9"
       />
     </div>
   );

@@ -3,12 +3,15 @@ import { useSearchParams, Link } from 'react-router-dom';
 import api from '../lib/api';
 import { useFetch } from '../lib/hooks';
 import {
-  PageHeader, Card, Table, Field, Select, Input, Badge, Loading, ErrorState,
-  EmptyState, Spinner, useToast, Stat, StatusBadge,
+  PageHeader, Card, Table, Field, Select, Input, Badge, Loading, ErrorState, EmptyState, Spinner, useToast, Stat,
 } from '../components/ui';
 import { fmtDate, fmtPercent, todayISO, percentTone, initials } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
 import { useWard } from '../context/WardContext';
+
+import {
+  BarChart3, ClipboardCheck, GraduationCap, Users,
+} from 'lucide-react';
 
 const STATUSES = [
   { value: 'present', label: 'Present', tone: 'green', key: 'P' },
@@ -75,14 +78,14 @@ function Register({ offeringId, date, period, onSaved }) {
   };
 
   if (!offeringId) {
-    return <EmptyState icon="🎓" title="Choose a class" message="Pick a class and a date to take the register." />;
+    return <EmptyState icon={GraduationCap} title="Choose a class" message="Pick a class and a date to take the register." />;
   }
   if (sheet.loading) return <Loading rows={6} />;
   if (sheet.error) return <ErrorState error={sheet.error} onRetry={sheet.refetch} />;
   if (!students.length) {
     return (
       <EmptyState
-        icon="👥"
+        icon={Users}
         title="Nobody is enrolled in this class"
         message="Enrol students from the class page first."
         action={<Link to={`/classes/${offeringId}`} className="btn-primary">Open class</Link>}
@@ -291,7 +294,7 @@ export default function Attendance() {
       {view === 'report' && (
         <Card bodyClass="">
           {!offeringId ? (
-            <EmptyState icon="📊" title="Choose a class" message="Pick a class to see who is short of attendance." />
+            <EmptyState icon={BarChart3} title="Choose a class" message="Pick a class to see who is short of attendance." />
           ) : report.error ? <ErrorState error={report.error} onRetry={report.refetch} /> : (
             <Table
               keyField="student_id"
@@ -319,7 +322,7 @@ export default function Attendance() {
                 },
               ]}
               rows={(report.data && report.data.data) || []}
-              empty={<EmptyState icon="✔" title="No attendance recorded for this class yet" />}
+              empty={<EmptyState icon={ClipboardCheck} title="No attendance recorded for this class yet" />}
             />
           )}
         </Card>
@@ -360,7 +363,7 @@ export default function Attendance() {
                 },
               ]}
               rows={(myAttendance.data && myAttendance.data.courses) || []}
-              empty={<EmptyState icon="✔" title="No attendance recorded yet" message="It will appear once your teachers start taking the register." />}
+              empty={<EmptyState icon={ClipboardCheck} title="No attendance recorded yet" message="It will appear once your teachers start taking the register." />}
             />
           </Card>
         </>

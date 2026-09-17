@@ -6,6 +6,7 @@ import { useAuth } from './context/AuthContext';
 import Layout from './components/Layout';
 import { Spinner, Card, EmptyState, Field, Input, useToast } from './components/ui';
 import api from './lib/api';
+import { Lock, Compass } from 'lucide-react';
 
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
@@ -38,6 +39,7 @@ import {
 } from './pages/Admin';
 import AttendanceAlerts from './pages/AttendanceAlerts';
 import Integrations from './pages/Integrations';
+import DemoRequests from './pages/DemoRequests';
 
 function RequireAuth({ children }) {
   const { user, loading } = useAuth();
@@ -51,16 +53,16 @@ function RequireAuth({ children }) {
 
 // Screens are guarded here as well as on the server. The server is the real
 // boundary; this only saves a person from landing on a page that would 403.
-function Guard({ perm, children }) {
-  const { can } = useAuth();
-  if (perm && !can(...perm)) {
+function Guard({ perm, role, children }) {
+  const { can, hasRole } = useAuth();
+  if ((perm && !can(...perm)) || (role && !hasRole(...role))) {
     return (
       <Card>
         <EmptyState
-          icon="🔒"
+          icon={Lock}
           title="This area is not available for your account"
           message="If you need access, ask the college administration to update your role."
-          action={<Link to="/" className="btn-primary">Back to dashboard</Link>}
+          action={<Link to="/dashboard" className="btn-primary">Back to dashboard</Link>}
         />
       </Card>
     );
@@ -121,10 +123,10 @@ function NotFound() {
   return (
     <Card>
       <EmptyState
-        icon="🧭"
+        icon={Compass}
         title="Page not found"
         message="That address does not match any screen."
-        action={<Link to="/" className="btn-primary">Go to dashboard</Link>}
+        action={<Link to="/dashboard" className="btn-primary">Go to dashboard</Link>}
       />
     </Card>
   );
@@ -135,11 +137,13 @@ export default function App() {
 
   return (
     <Routes>
-      <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
+      <Route path="/login" element={user ? <Navigate to="/dashboard" replace /> : <Login />} />
       <Route path="/reset-password" element={<ResetPassword />} />
 
       <Route element={<RequireAuth><Layout /></RequireAuth>}>
-        <Route index element={<Dashboard />} />
+        {/* "/" itself is the public landing page served by the server; inside the app it just forwards. */}
+        <Route index element={<Navigate to="/dashboard" replace />} />
+        <Route path="dashboard" element={<Dashboard />} />
         <Route path="account" element={<Account />} />
         <Route path="timetable" element={<Guard perm={['timetable.view']}><Timetable /></Guard>} />
         <Route path="calendar" element={<Guard perm={['calendar.view']}><Calendar /></Guard>} />
@@ -202,6 +206,7 @@ export default function App() {
         <Route path="roles" element={<Guard perm={['roles.view']}><Roles /></Guard>} />
         <Route path="settings" element={<Guard perm={['settings.view']}><Settings /></Guard>} />
         <Route path="settings/integrations" element={<Guard perm={['settings.view']}><Integrations /></Guard>} />
+        <Route path="settings/demo-requests" element={<Guard role={['super_admin']}><DemoRequests /></Guard>} />
         <Route path="audit" element={<Guard perm={['audit.view']}><Audit /></Guard>} />
 
         <Route path="*" element={<NotFound />} />

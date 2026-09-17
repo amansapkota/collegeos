@@ -6,6 +6,10 @@ import {
   PageHeader, Card, Table, Badge, Checkbox, EmptyState, ErrorState, Loading, Spinner, Stat, useToast,
 } from '../components/ui';
 
+import {
+  CircleCheck,
+} from 'lucide-react';
+
 const TYPE_LABEL = { consecutive: 'Consecutive absences', drop: 'Sudden drop', chronic: 'Low attendance' };
 
 export default function AttendanceAlerts() {
@@ -105,7 +109,7 @@ export default function AttendanceAlerts() {
                 { key: 'detail', header: 'What we found', render: (f) => <span className="text-sm">{f.detail}</span> },
                 { key: 'severity', header: 'Severity', render: (f) => <Badge tone={f.severity === 'high' ? 'red' : 'amber'}>{f.severity}</Badge> },
               ]}
-              empty={<EmptyState icon="✅" title="No attendance concerns" message="Nobody shows a worrying pattern in the current term." />}
+              empty={<EmptyState icon={CircleCheck} title="No attendance concerns" message="Nobody shows a worrying pattern in the current term." />}
             />
           </Card>
 

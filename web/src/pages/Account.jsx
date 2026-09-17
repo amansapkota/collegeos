@@ -61,7 +61,7 @@ export default function Account() {
     <>
       <PageHeader title="My account" subtitle="Your profile and sign-in details." />
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card title="Profile">
           <div className="flex items-center gap-4">
             <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full bg-brand-600 text-lg font-semibold text-white">

@@ -6,6 +6,10 @@ import {
   Select, Checkbox, ErrorState, EmptyState, ConfirmButton, useToast, Spinner,
 } from './ui';
 
+import {
+  Plus,
+} from 'lucide-react';
+
 // A complete list + create + edit + delete screen driven by a field schema.
 // Every reference table in the product (departments, rooms, fee heads, leave
 // types, categories, ...) is one of these, which is why they all behave the
@@ -180,7 +184,7 @@ export default function ResourcePage({
             {extraActions}
             {canCreate && fields.length > 0 && (
               <button type="button" className="btn-primary" onClick={openCreate}>
-                <span aria-hidden>＋</span> {createLabel}
+                <Plus /> {createLabel}
               </button>
             )}
           </>
@@ -249,7 +253,7 @@ export default function ResourcePage({
           </>
         )}
       >
-        <form id="resource-form" onSubmit={save} className="grid gap-4 sm:grid-cols-2">
+        <form id="resource-form" onSubmit={save} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {formError && (
             <div role="alert" className="rounded-lg border border-red-500/40 bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-200 sm:col-span-2">
               {formError}

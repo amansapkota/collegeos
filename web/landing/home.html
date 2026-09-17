@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Astra College OS — College ERP &amp; LMS for Nepal | Astra Cloud</title>
+  <meta name="description" content="Astra College OS runs your whole college on one platform: admissions, attendance, LMS, exams and results, fees with eSewa and Khalti, HR and payroll, library, parent portal and built-in AI. Made in Nepal by Astra Cloud." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://lms.astracloud.com.np/" />
+  <meta name="theme-color" content="#030b1f" />
+  <meta name="color-scheme" content="dark" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Astra College OS" />
+  <meta property="og:title" content="Astra College OS — the operating system for your college" />
+  <meta property="og:description" content="Admissions to transcripts, attendance to payroll: one platform for students, teachers, parents and administration. With eSewa, Khalti, SMS alerts and built-in AI." />
+  <meta property="og:url" content="https://lms.astracloud.com.np/" />
+  <meta property="og:image" content="https://lms.astracloud.com.np/site/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Astra College OS dashboard" />
+  <meta property="og:locale" content="en_US" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Astra College OS — College ERP &amp; LMS" />
+  <meta name="twitter:description" content="One platform for the entire institution: LMS, attendance, exams, fees with eSewa and Khalti, HR, library, parent portal and AI." />
+  <meta name="twitter:image" content="https://lms.astracloud.com.np/site/og.png" />
+
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/site/apple-touch-icon.png" />
+  <link rel="preload" href="/site/inter.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/site/landing.css?v=__BUILD__" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://lms.astracloud.com.np/#org",
+        "name": "Astra Cloud",
+        "url": "https://lms.astracloud.com.np/",
+        "logo": "https://lms.astracloud.com.np/site/logo-ondark.png",
+        "email": "mail@astracloud.host",
+        "address": { "@type": "PostalAddress", "addressCountry": "NP" }
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://lms.astracloud.com.np/#website",
+        "url": "https://lms.astracloud.com.np/",
+        "name": "Astra College OS",
+        "publisher": { "@id": "https://lms.astracloud.com.np/#org" },
+        "inLanguage": "en"
+      },
+      {
+        "@type": "SoftwareApplication",
+        "name": "Astra College OS",
+        "applicationCategory": "EducationalApplication",
+        "applicationSubCategory": "College ERP and Learning Management System",
+        "operatingSystem": "Web browser",
+        "url": "https://lms.astracloud.com.np/",
+        "image": "https://lms.astracloud.com.np/site/og.png",
+        "description": "College management and learning platform covering admissions, attendance, LMS, exams and results, fees with eSewa and Khalti, HR and payroll, library, parent portal and AI assistance.",
+        "featureList": [
+          "Student, teacher, parent and administration portals",
+          "Learning management: notes, assignments, online quizzes, question bank",
+          "Attendance registers with SMS alerts to parents",
+          "Exams, marks entry, GPA, rank and PDF transcripts",
+          "Fee invoices with eSewa and Khalti online payment and PDF receipts",
+          "HR, leave and payroll with payslips",
+          "Library circulation",
+          "Notices, messaging, SMS and browser push notifications",
+          "AI study assistant, question generation and progress insights",
+          "Role-based access control and audit log"
+        ],
+        "publisher": { "@id": "https://lms.astracloud.com.np/#org" }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "What does Astra College OS include?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Admissions and student records, academics and timetables, a full LMS with notes, assignments and online quizzes, attendance, exams and results with transcripts, fees and online payments, HR and payroll, library, notices and messaging, a parent portal, and AI tools. Everything runs on one shared database, so there is nothing to sync." }
+          },
+          {
+            "@type": "Question",
+            "name": "Can students and parents pay fees online?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. Invoices can be paid with eSewa or Khalti. A payment is only recorded after the gateway confirms it server-to-server, and a PDF receipt is available immediately." }
+          },
+          {
+            "@type": "Question",
+            "name": "Do parents get their own access?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. Guardians sign in to a parent portal to see attendance, results, fees and notices, can switch between all of their children from one account, and can receive SMS alerts when a child is marked absent." }
+          },
+          {
+            "@type": "Question",
+            "name": "How do we move our existing student records in?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Fill in a spreadsheet template and upload it as CSV. Every row is checked and shown to you before anything is saved, and each student can be emailed their sign-in details automatically." }
+          },
+          {
+            "@type": "Question",
+            "name": "How is the AI used, and can it be switched off?",
+            "acceptedAnswer": { "@type": "Answer", "text": "AI helps students study from class notes, helps teachers draft quiz questions and helps staff summarise progress and reports. Only roles you allow can use it, a daily limit per person can be set, usage is logged, and it can be turned off entirely in settings." }
+          },
+          {
+            "@type": "Question",
+            "name": "Is our data secure?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Every screen and API call is checked against role-based permissions, sessions use short-lived tokens with rotating refresh tokens, connections are encrypted, and sensitive actions are written to an audit log." }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <!-- Navigation ------------------------------------------------------------>
+  <header class="nav" data-nav>
+    <div class="wrap nav-inner">
+      <a href="/" class="brand" aria-label="Astra College OS home">
+        <img src="/site/logo-ondark.png" alt="Astra Cloud" width="141" height="32" />
+        <span class="brand-divider" aria-hidden="true"></span>
+        <span class="brand-product">College OS</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#platform">Platform</a>
+        <a href="#portals">Portals</a>
+        <a href="#ai">AI</a>
+        <a href="#payments">Payments</a>
+        <a href="#security">Security</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <div class="nav-cta">
+        <a href="/login" class="btn btn-ghost" data-signin>Sign in</a>
+        <a href="#demo" class="btn btn-primary btn-sm-hide">Book a demo <i data-icon="arrow-right"></i></a>
+        <button type="button" class="nav-toggle" aria-label="Open menu" aria-expanded="false" data-nav-toggle>
+          <i data-icon="menu" class="i-open"></i><i data-icon="x" class="i-close"></i>
+        </button>
+      </div>
+    </div>
+    <div class="nav-sheet" data-nav-sheet>
+      <a href="#platform">Platform</a>
+      <a href="#portals">Portals</a>
+      <a href="#ai">AI</a>
+      <a href="#payments">Payments</a>
+      <a href="#security">Security</a>
+      <a href="#faq">FAQ</a>
+      <a href="#demo" class="btn btn-primary">Book a demo <i data-icon="arrow-right"></i></a>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero ------------------------------------------------------------------>
+    <section class="hero">
+      <div class="hero-bg" aria-hidden="true">
+        <div class="aurora a1"></div>
+        <div class="aurora a2"></div>
+        <div class="aurora a3"></div>
+        <div class="grid-lines"></div>
+        <canvas class="stars" data-stars></canvas>
+      </div>
+
+      <div class="wrap hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow reveal"><i data-icon="sparkles"></i> College ERP + LMS, with AI built in</p>
+          <h1 class="reveal" style="--d:80ms">The operating system for <span class="nowrap">your <span class="grad-text" data-rotate="college|campus|faculty|institute">college</span>.</span></h1>
+          <p class="lead reveal" style="--d:160ms">
+            Admissions to transcripts, attendance to payroll. Students, teachers, parents and the office
+            work from the same live records, with no spreadsheets to reconcile at the end of the term.
+          </p>
+          <div class="hero-actions reveal" style="--d:240ms">
+            <a href="#demo" class="btn btn-primary btn-lg">Book a free demo <i data-icon="arrow-right"></i></a>
+            <a href="#platform" class="btn btn-glass btn-lg"><i data-icon="play-circle"></i> See the platform</a>
+          </div>
+          <ul class="hero-points reveal" style="--d:320ms">
+            <li><i data-icon="circle-check"></i> eSewa &amp; Khalti payments</li>
+            <li><i data-icon="circle-check"></i> SMS alerts to parents</li>
+            <li><i data-icon="circle-check"></i> Works on any phone</li>
+          </ul>
+        </div>
+
+        <div class="hero-visual reveal" style="--d:200ms" data-tilt>
+          <div class="browser">
+            <div class="browser-bar">
+              <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+              <span class="browser-url"><i data-icon="lock"></i> lms.astracloud.com.np/dashboard</span>
+            </div>
+            <img src="/site/shots/admin-dashboard.webp" width="1440" height="900" alt="Astra College OS administration dashboard showing students, staff, fees and attendance" fetchpriority="high" />
+          </div>
+
+          <div class="float-card fc-1" aria-hidden="true">
+            <span class="fc-icon green"><i data-icon="badge-check"></i></span>
+            <div><strong>Fee paid via eSewa</strong><span>Receipt RC-000124 issued</span></div>
+          </div>
+          <div class="float-card fc-2" aria-hidden="true">
+            <span class="fc-icon blue"><i data-icon="clipboard-check"></i></span>
+            <div><strong>Attendance saved</strong><span>BCA · Section A · 42 students</span></div>
+          </div>
+          <div class="float-card fc-3" aria-hidden="true">
+            <span class="fc-icon violet"><i data-icon="sparkles"></i></span>
+            <div><strong>AI insight ready</strong><span>3 students need follow-up</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="wrap">
+        <div class="stack-strip reveal">
+          <span class="strip-label">Built in for Nepal</span>
+          <ul>
+            <li><i data-icon="wallet"></i> eSewa</li>
+            <li><i data-icon="wallet-cards"></i> Khalti</li>
+            <li><i data-icon="message-square-text"></i> Sparrow &amp; Aakash SMS</li>
+            <li><i data-icon="banknote"></i> NPR, lakh &amp; crore</li>
+            <li><i data-icon="bell-ring"></i> Browser push</li>
+            <li><i data-icon="file-text"></i> PDF receipts &amp; transcripts</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Platform: every module ---------------------------------------------->
+    <section class="section" id="platform">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">One platform</p>
+          <h2>Every office of the college, on one shared record.</h2>
+          <p>Replace the separate fee software, the attendance registers, the result spreadsheets and the WhatsApp groups. A change made anywhere is right everywhere.</p>
+        </div>
+
+        <div class="module-grid">
+          <article class="module reveal">
+            <span class="m-icon"><i data-icon="user-plus"></i></span>
+            <h3>Admissions &amp; records</h3>
+            <p>Student profiles, guardians, documents and bulk CSV import with a row-by-row check before anything is saved.</p>
+          </article>
+          <article class="module reveal" style="--d:60ms">
+            <span class="m-icon"><i data-icon="calendar-clock"></i></span>
+            <h3>Academics &amp; timetable</h3>
+            <p>Departments, programmes, batches, sections, courses, rooms and a clash-aware weekly timetable.</p>
+          </article>
+          <article class="module reveal" style="--d:120ms">
+            <span class="m-icon"><i data-icon="book-open"></i></span>
+            <h3>Learning (LMS)</h3>
+            <p>Notes and materials, assignments with submissions and grading, online quizzes and a reusable question bank.</p>
+          </article>
+          <article class="module reveal">
+            <span class="m-icon"><i data-icon="clipboard-check"></i></span>
+            <h3>Attendance</h3>
+            <p>Take a register in seconds, flag students below the required percentage and alert parents by SMS.</p>
+          </article>
+          <article class="module reveal" style="--d:60ms">
+            <span class="m-icon"><i data-icon="award"></i></span>
+            <h3>Exams &amp; results</h3>
+            <p>Exam schedules, marks entry, grade scales, GPA and rank, published results and PDF transcripts.</p>
+          </article>
+          <article class="module reveal" style="--d:120ms">
+            <span class="m-icon"><i data-icon="receipt"></i></span>
+            <h3>Fees &amp; finance</h3>
+            <p>Fee structures, invoices, scholarships, online and counter payments, expenses and outstanding reports.</p>
+          </article>
+          <article class="module reveal">
+            <span class="m-icon"><i data-icon="briefcase-business"></i></span>
+            <h3>HR &amp; payroll</h3>
+            <p>Staff records, leave requests and approvals, monthly payroll and downloadable payslips.</p>
+          </article>
+          <article class="module reveal" style="--d:60ms">
+            <span class="m-icon"><i data-icon="library"></i></span>
+            <h3>Library</h3>
+            <p>Catalogue, issue and return, due dates, overdue tracking and each student's borrowed books.</p>
+          </article>
+          <article class="module reveal" style="--d:120ms">
+            <span class="m-icon"><i data-icon="megaphone"></i></span>
+            <h3>Communication</h3>
+            <p>Targeted notices, one-to-one messaging, complaints and feedback, SMS and push notifications.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Portals: tabs with real screens --------------------------------------->
+    <section class="section section-alt" id="portals">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">Portals</p>
+          <h2>Everyone gets a screen made for their job.</h2>
+          <p>People only see what their role allows. The same sign-in page leads each person to their own portal.</p>
+        </div>
+
+        <div class="tabs reveal" data-tabs>
+          <div class="tab-list" role="tablist" aria-label="Portals">
+            <button type="button" role="tab" id="tab-admin" aria-controls="panel-admin" aria-selected="true"><i data-icon="building-2"></i> Administration</button>
+            <button type="button" role="tab" id="tab-faculty" aria-controls="panel-faculty" aria-selected="false" tabindex="-1"><i data-icon="presentation"></i> Teachers</button>
+            <button type="button" role="tab" id="tab-student" aria-controls="panel-student" aria-selected="false" tabindex="-1"><i data-icon="graduation-cap"></i> Students</button>
+            <button type="button" role="tab" id="tab-guardian" aria-controls="panel-guardian" aria-selected="false" tabindex="-1"><i data-icon="heart-handshake"></i> Parents</button>
+          </div>
+
+          <div class="tab-panel" role="tabpanel" id="panel-admin" aria-labelledby="tab-admin">
+            <div class="tp-copy">
+              <h3>Run the whole college from one dashboard</h3>
+              <ul class="checks">
+                <li><i data-icon="check"></i> Enrolment, staff, fees collected and outstanding at a glance</li>
+                <li><i data-icon="check"></i> Reports on admissions, attendance shortfall and dues</li>
+                <li><i data-icon="check"></i> Roles and permissions you can fine-tune per person</li>
+                <li><i data-icon="check"></i> Full audit log of sensitive changes</li>
+              </ul>
+            </div>
+            <figure class="shot"><img src="/site/shots/admin-dashboard.webp" loading="lazy" width="1440" height="900" alt="Administration dashboard" /></figure>
+          </div>
+
+          <div class="tab-panel" role="tabpanel" id="panel-faculty" aria-labelledby="tab-faculty" hidden>
+            <div class="tp-copy">
+              <h3>Less paperwork, more teaching</h3>
+              <ul class="checks">
+                <li><i data-icon="check"></i> Today's classes and a one-tap attendance register</li>
+                <li><i data-icon="check"></i> Share notes, set assignments and grade submissions</li>
+                <li><i data-icon="check"></i> Build quizzes from a question bank, marked automatically</li>
+                <li><i data-icon="check"></i> Enter marks once and results calculate themselves</li>
+              </ul>
+            </div>
+            <figure class="shot"><img src="/site/shots/faculty-attendance.webp" loading="lazy" width="1440" height="900" alt="Teacher attendance register" /></figure>
+          </div>
+
+          <div class="tab-panel" role="tabpanel" id="panel-student" aria-labelledby="tab-student" hidden>
+            <div class="tp-copy">
+              <h3>Everything a student needs, in their pocket</h3>
+              <ul class="checks">
+                <li><i data-icon="check"></i> Today's timetable, notices and upcoming deadlines</li>
+                <li><i data-icon="check"></i> Notes, assignments and online quizzes</li>
+                <li><i data-icon="check"></i> Attendance percentage, results and transcript</li>
+                <li><i data-icon="check"></i> Pay fees online and download receipts</li>
+              </ul>
+            </div>
+            <figure class="shot"><img src="/site/shots/student-dashboard.webp" loading="lazy" width="1440" height="900" alt="Student dashboard" /></figure>
+          </div>
+
+          <div class="tab-panel" role="tabpanel" id="panel-guardian" aria-labelledby="tab-guardian" hidden>
+            <div class="tp-copy">
+              <h3>Parents stay informed without calling the office</h3>
+              <ul class="checks">
+                <li><i data-icon="check"></i> One account for all of their children, switch in a tap</li>
+                <li><i data-icon="check"></i> Attendance, results and fee dues as they happen</li>
+                <li><i data-icon="check"></i> SMS alert the day a child is marked absent</li>
+                <li><i data-icon="check"></i> Message teachers and read notices</li>
+              </ul>
+            </div>
+            <figure class="shot"><img src="/site/shots/guardian-dashboard.webp" loading="lazy" width="1440" height="900" alt="Parent portal dashboard" /></figure>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AI ------------------------------------------------------------------->
+    <section class="section section-ai" id="ai">
+      <div class="ai-glow" aria-hidden="true"></div>
+      <div class="wrap split">
+        <div class="split-copy reveal">
+          <p class="kicker">Astra AI</p>
+          <h2>An assistant that knows your classes.</h2>
+          <p>AI is built into the places people already work, and it works from your own course material rather than guessing.</p>
+          <div class="feature-list">
+            <div class="fl-item">
+              <span class="fl-icon"><i data-icon="messages-square"></i></span>
+              <div><h3>Study help from class notes</h3><p>Students ask questions about a PDF their teacher shared and get explanations, summaries and practice questions.</p></div>
+            </div>
+            <div class="fl-item">
+              <span class="fl-icon"><i data-icon="list-checks"></i></span>
+              <div><h3>Quiz questions in minutes</h3><p>Teachers generate draft questions for a topic, review them, and save the good ones to the question bank.</p></div>
+            </div>
+            <div class="fl-item">
+              <span class="fl-icon"><i data-icon="trending-up"></i></span>
+              <div><h3>Progress insights</h3><p>Plain-language summaries of a student's attendance and results, with the students who need attention flagged early.</p></div>
+            </div>
+            <div class="fl-item">
+              <span class="fl-icon"><i data-icon="shield-check"></i></span>
+              <div><h3>You stay in control</h3><p>Choose which roles can use AI, set a daily limit per person, review usage, or switch it off entirely.</p></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chat reveal" style="--d:120ms" aria-hidden="true">
+          <div class="chat-head">
+            <span class="chat-avatar"><i data-icon="sparkles"></i></span>
+            <div><strong>Astra AI</strong><span>Asking about: Unit 3 — Pointers.pdf</span></div>
+          </div>
+          <div class="chat-body">
+            <div class="bubble me">Explain pointer arithmetic simply, with one example.</div>
+            <div class="bubble ai" data-typing>
+              <p>A pointer holds an <b>address</b>. Adding 1 moves it to the <b>next element</b>, not the next byte.</p>
+              <pre>int a[3] = {10, 20, 30};
+int *p = a;     // points to a[0]
+p = p + 1;      // now points to a[1]
+printf("%d", *p); // 20</pre>
+              <p>Want 5 practice questions on this?</p>
+            </div>
+          </div>
+          <div class="chat-input"><span>Ask a question…</span><span class="send"><i data-icon="arrow-up"></i></span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Payments + attendance alerts ---------------------------------------->
+    <section class="section" id="payments">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">Fees &amp; alerts</p>
+          <h2>Collect fees faster. Catch absences the same day.</h2>
+        </div>
+
+        <div class="bento">
+          <article class="tile tile-wide reveal">
+            <div class="tile-copy">
+              <span class="m-icon"><i data-icon="credit-card"></i></span>
+              <h3>Online fee payment with eSewa and Khalti</h3>
+              <p>Students and parents pay an invoice from their phone. The payment is recorded only after the gateway confirms it, the invoice balance updates instantly and a PDF receipt is ready to download.</p>
+            </div>
+            <div class="pay-demo" aria-hidden="true">
+              <div class="pay-row"><span>Semester I tuition</span><b>NPR 45,000</b></div>
+              <div class="pay-row"><span>Library &amp; lab</span><b>NPR 3,500</b></div>
+              <div class="pay-row total"><span>Balance due</span><b>NPR 48,500</b></div>
+              <div class="pay-buttons">
+                <span class="pay-btn esewa"><i data-icon="wallet"></i> Pay with eSewa</span>
+                <span class="pay-btn khalti"><i data-icon="wallet-cards"></i> Pay with Khalti</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="tile reveal" style="--d:80ms">
+            <span class="m-icon"><i data-icon="message-square-warning"></i></span>
+            <h3>Absence SMS to parents</h3>
+            <p>When a teacher saves the register, guardians of newly absent students get a text straight away.</p>
+            <div class="sms" aria-hidden="true">
+              <span class="sms-from"><i data-icon="smartphone"></i> College</span>
+              Your ward was marked absent in C Programming today. Please contact the college if this is unexpected.
+            </div>
+          </article>
+
+          <article class="tile reveal">
+            <span class="m-icon"><i data-icon="bell-ring"></i></span>
+            <h3>Reminders that go out on their own</h3>
+            <p>Overdue fee reminders, published results and notices reach people by email, SMS and browser push.</p>
+          </article>
+
+          <article class="tile reveal" style="--d:80ms">
+            <span class="m-icon"><i data-icon="file-down"></i></span>
+            <h3>Documents on demand</h3>
+            <p>Invoices, receipts, payslips and transcripts as clean PDFs, with amounts written out in words.</p>
+          </article>
+
+          <article class="tile reveal" style="--d:160ms">
+            <span class="m-icon"><i data-icon="chart-no-axes-combined"></i></span>
+            <h3>Reports that answer real questions</h3>
+            <p>Who is below 75% attendance, which fees are outstanding, how admissions are trending this year.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Security ------------------------------------------------------------->
+    <section class="section section-alt" id="security">
+      <div class="wrap split split-rev">
+        <div class="split-copy reveal">
+          <p class="kicker">Security &amp; control</p>
+          <h2>Student data handled the way it should be.</h2>
+          <p>Records about young people deserve care. Access is decided by role, checked on every request, and recorded.</p>
+        </div>
+        <div class="sec-grid">
+          <div class="sec reveal"><i data-icon="key-round"></i><h3>Role-based permissions</h3><p>Over seventy fine-grained permissions across ten roles, adjustable per role.</p></div>
+          <div class="sec reveal" style="--d:60ms"><i data-icon="lock-keyhole"></i><h3>Encrypted everywhere</h3><p>HTTPS only, hashed passwords, short-lived sessions with rotating refresh tokens.</p></div>
+          <div class="sec reveal" style="--d:120ms"><i data-icon="scroll-text"></i><h3>Audit log</h3><p>Sign-ins and sensitive changes are logged with who, what, when and where.</p></div>
+          <div class="sec reveal" style="--d:180ms"><i data-icon="eye-off"></i><h3>Scoped visibility</h3><p>Students see their own classes, parents see only their children, teachers see their sections.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Rollout -------------------------------------------------------------->
+    <section class="section" id="rollout">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">Getting started</p>
+          <h2>Three steps from set-up to your first attendance register.</h2>
+        </div>
+        <ol class="steps">
+          <li class="step reveal">
+            <span class="step-n">01</span>
+            <i data-icon="settings-2"></i>
+            <h3>Set up your college</h3>
+            <p>Add your logo, programmes, sections, courses, fee heads and grade scale from the settings screens.</p>
+          </li>
+          <li class="step reveal" style="--d:100ms">
+            <span class="step-n">02</span>
+            <i data-icon="file-spreadsheet"></i>
+            <h3>Import your people</h3>
+            <p>Upload students from a spreadsheet, add staff and link guardians. Sign-in details go out by email.</p>
+          </li>
+          <li class="step reveal" style="--d:200ms">
+            <span class="step-n">03</span>
+            <i data-icon="rocket"></i>
+            <h3>Go live</h3>
+            <p>Teachers take attendance, students open their portal and parents start seeing progress the same week.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- FAQ ------------------------------------------------------------------>
+    <section class="section section-alt" id="faq">
+      <div class="wrap faq-wrap">
+        <div class="section-head reveal">
+          <p class="kicker">FAQ</p>
+          <h2>Questions colleges ask us</h2>
+        </div>
+        <div class="faq reveal">
+          <details>
+            <summary>What does Astra College OS include?<i data-icon="plus"></i></summary>
+            <p>Admissions and student records, academics and timetables, a full LMS with notes, assignments and online quizzes, attendance, exams and results with transcripts, fees and online payments, HR and payroll, library, notices and messaging, a parent portal, and AI tools. Everything runs on one shared database, so there is nothing to sync.</p>
+          </details>
+          <details>
+            <summary>Can students and parents pay fees online?<i data-icon="plus"></i></summary>
+            <p>Yes. Invoices can be paid with eSewa or Khalti. A payment is only recorded after the gateway confirms it server-to-server, and a PDF receipt is available immediately.</p>
+          </details>
+          <details>
+            <summary>Do parents get their own access?<i data-icon="plus"></i></summary>
+            <p>Yes. Guardians sign in to a parent portal to see attendance, results, fees and notices, can switch between all of their children from one account, and can receive SMS alerts when a child is marked absent.</p>
+          </details>
+          <details>
+            <summary>How do we move our existing student records in?<i data-icon="plus"></i></summary>
+            <p>Fill in a spreadsheet template and upload it as CSV. Every row is checked and shown to you before anything is saved, and each student can be emailed their sign-in details automatically.</p>
+          </details>
+          <details>
+            <summary>How is the AI used, and can it be switched off?<i data-icon="plus"></i></summary>
+            <p>AI helps students study from class notes, helps teachers draft quiz questions and helps staff summarise progress and reports. Only roles you allow can use it, a daily limit per person can be set, usage is logged, and it can be turned off entirely in settings.</p>
+          </details>
+          <details>
+            <summary>Is our data secure?<i data-icon="plus"></i></summary>
+            <p>Every screen and API call is checked against role-based permissions, sessions use short-lived tokens with rotating refresh tokens, connections are encrypted, and sensitive actions are written to an audit log.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Demo request ---------------------------------------------------------->
+    <section class="section cta" id="demo">
+      <div class="cta-bg" aria-hidden="true"><div class="aurora a1"></div><div class="aurora a2"></div></div>
+      <div class="wrap split">
+        <div class="split-copy reveal">
+          <p class="kicker">Book a demo</p>
+          <h2>See it running with your own college's setup.</h2>
+          <p>Tell us a little about your institution. We will walk you through every portal and answer questions about moving your records across.</p>
+          <ul class="contact-list">
+            <li><i data-icon="mail"></i> <a href="mailto:mail@astracloud.host">mail@astracloud.host</a></li>
+            <li><i data-icon="map-pin"></i> Made in Nepal by Astra Cloud</li>
+            <li><i data-icon="calendar-check"></i> A live walkthrough of every portal</li>
+          </ul>
+        </div>
+
+        <form class="demo-form reveal" style="--d:120ms" data-demo-form novalidate>
+          <div class="field-row">
+            <label>Your name<input name="full_name" required maxlength="150" autocomplete="name" /></label>
+            <label>Work email<input name="email" type="email" required maxlength="190" autocomplete="email" /></label>
+          </div>
+          <div class="field-row">
+            <label>Phone<input name="phone" type="tel" maxlength="40" autocomplete="tel" /></label>
+            <label>Your role<input name="role_title" maxlength="120" placeholder="Principal, IT head…" /></label>
+          </div>
+          <label>College or institution<input name="institution" required maxlength="200" autocomplete="organization" /></label>
+          <label>Number of students
+            <select name="student_count">
+              <option value="">Choose…</option>
+              <option>Under 300</option>
+              <option>300 – 1,000</option>
+              <option>1,000 – 3,000</option>
+              <option>Over 3,000</option>
+            </select>
+          </label>
+          <label>Anything we should know?<textarea name="message" rows="3" maxlength="2000"></textarea></label>
+          <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off" /></label>
+          <button type="submit" class="btn btn-primary btn-lg btn-block">Request my demo <i data-icon="send"></i></button>
+          <p class="form-status" role="status" aria-live="polite" data-form-status></p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div class="footer-brand">
+        <img src="/site/logo-ondark.png" alt="Astra Cloud" width="141" height="32" loading="lazy" />
+        <p>Astra College OS is a college ERP and learning platform by Astra Cloud.</p>
+      </div>
+      <nav class="footer-links" aria-label="Footer">
+        <div><h4>Product</h4><a href="#platform">Platform</a><a href="#portals">Portals</a><a href="#ai">AI</a><a href="#payments">Payments</a></div>
+        <div><h4>Company</h4><a href="#security">Security</a><a href="#faq">FAQ</a><a href="#demo">Book a demo</a><a href="mailto:mail@astracloud.host">Contact</a></div>
+        <div><h4>Access</h4><a href="/login">Sign in</a><a href="/login">Forgot password</a></div>
+      </nav>
+    </div>
+    <div class="wrap footer-base">
+      <span>&copy; <span data-year>2026</span> Astra Cloud. All rights reserved.</span>
+      <span><i data-icon="map-pin"></i> Nepal</span>
+    </div>
+  </footer>
+
+  <script src="/site/landing.js?v=__BUILD__" defer></script>
+</body>
+</html>

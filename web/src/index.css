@@ -10,74 +10,152 @@
 
   body {
     @apply bg-ink-50 text-ink-800 antialiased;
-    font-feature-settings: 'cv02', 'cv03', 'cv04', 'tnum' 0;
+    font-family: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    /* Inter's disambiguated l/I/1 and open digits read better at the small
+       sizes a data-dense admin UI lives at. */
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    letter-spacing: -0.006em;
   }
   .dark body { @apply bg-ink-950 text-ink-100; }
 
-  /* A focus ring that is visible on both grounds and never on mouse clicks. */
+  h1, h2, h3 { letter-spacing: -0.02em; }
+
   :focus-visible {
     @apply outline-none ring-2 ring-brand-500/70 ring-offset-2 ring-offset-white;
   }
   .dark :focus-visible { @apply ring-offset-ink-950; }
 
+  ::selection { @apply bg-brand-500/25; }
+
   ::-webkit-scrollbar { width: 10px; height: 10px; }
-  ::-webkit-scrollbar-thumb { @apply bg-ink-300 rounded-full border-2 border-solid border-transparent bg-clip-content; }
+  ::-webkit-scrollbar-thumb { @apply rounded-full border-2 border-solid border-transparent bg-ink-300 bg-clip-content; }
   .dark ::-webkit-scrollbar-thumb { @apply bg-ink-700; }
   ::-webkit-scrollbar-track { background: transparent; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
 }
 
 @layer components {
+  /* Surfaces -------------------------------------------------------------- */
   .card {
-    @apply rounded-xl border border-ink-200 bg-white shadow-card;
+    @apply rounded-2xl border border-ink-200/80 bg-white shadow-card;
   }
-  .dark .card { @apply border-ink-800 bg-ink-900; }
+  .dark .card {
+    @apply border-white/[0.07] bg-ink-900;
+    box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.03), 0 10px 30px -18px rgb(0 0 0 / 0.6);
+  }
+  .card-pad { @apply p-5 sm:p-6; }
 
-  .card-pad { @apply p-4 sm:p-5; }
-
-  .label { @apply block text-[13px] font-medium text-ink-600 mb-1.5; }
+  /* Form controls ---------------------------------------------------------- */
+  .label { @apply mb-1.5 block text-[13px] font-medium text-ink-700; }
   .dark .label { @apply text-ink-300; }
 
   .input {
-    @apply w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm text-ink-900
-           placeholder:text-ink-400 transition
-           focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 focus:outline-none
-           disabled:opacity-60 disabled:cursor-not-allowed;
+    @apply w-full rounded-xl border border-ink-200 bg-white px-3.5 py-2.5 text-sm text-ink-900
+           shadow-[0_1px_0_0_rgba(16,24,40,0.03)] transition placeholder:text-ink-400
+           hover:border-ink-300
+           focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15
+           disabled:cursor-not-allowed disabled:opacity-60;
   }
   .dark .input {
-    @apply border-ink-700 bg-ink-850 text-ink-50 placeholder:text-ink-500
-           focus:border-brand-500 focus:ring-brand-500/25;
+    @apply border-white/10 bg-ink-850 text-ink-50 placeholder:text-ink-500 hover:border-white/20
+           focus:border-brand-400 focus:ring-brand-400/20;
   }
 
+  /* Buttons ---------------------------------------------------------------- */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium
-           transition active:scale-[.98] disabled:opacity-55 disabled:pointer-events-none whitespace-nowrap;
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-medium
+           transition duration-150 active:scale-[.98] disabled:pointer-events-none disabled:opacity-55;
   }
-  .btn-primary { @apply btn bg-brand-600 text-white hover:bg-brand-700 shadow-sm; }
+  .btn svg { @apply h-4 w-4 shrink-0; }
+  .btn-primary {
+    @apply btn text-white shadow-[0_1px_2px_rgba(0,34,103,0.25),inset_0_1px_0_rgba(255,255,255,0.18)];
+    background-image: linear-gradient(180deg, #2a73f2 0%, #0B58E0 55%, #0748bf 100%);
+  }
+  .btn-primary:hover { filter: brightness(1.07); box-shadow: 0 8px 20px -8px rgba(11, 88, 224, 0.6); }
   .btn-secondary {
-    @apply btn border border-ink-200 bg-white text-ink-700 hover:bg-ink-50;
+    @apply btn border border-ink-200 bg-white text-ink-700 shadow-[0_1px_2px_rgba(16,24,40,0.05)] hover:border-ink-300 hover:bg-ink-50;
   }
-  .dark .btn-secondary { @apply border-ink-700 bg-ink-850 text-ink-200 hover:bg-ink-800; }
-  .btn-ghost { @apply btn text-ink-600 hover:bg-ink-100; }
-  .dark .btn-ghost { @apply text-ink-300 hover:bg-ink-800; }
-  .btn-danger { @apply btn bg-red-600 text-white hover:bg-red-700; }
-  .btn-sm { @apply px-2.5 py-1.5 text-[13px]; }
+  .dark .btn-secondary { @apply border-white/10 bg-white/[0.04] text-ink-200 hover:border-white/20 hover:bg-white/[0.08]; }
+  .btn-ghost { @apply btn text-ink-600 hover:bg-ink-100 hover:text-ink-900; }
+  .dark .btn-ghost { @apply text-ink-300 hover:bg-white/[0.06] hover:text-white; }
+  .btn-danger { @apply btn bg-red-600 text-white shadow-sm hover:bg-red-700; }
+  .btn-sm { @apply gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px]; }
+  .btn-sm svg { @apply h-3.5 w-3.5; }
+  .btn-icon {
+    @apply inline-flex h-9 w-9 items-center justify-center rounded-xl text-ink-500 transition hover:bg-ink-100 hover:text-ink-900 active:scale-95;
+  }
+  .dark .btn-icon { @apply text-ink-400 hover:bg-white/[0.06] hover:text-white; }
+  .btn-icon svg { @apply h-[18px] w-[18px]; }
 
+  /* Badges ------------------------------------------------------------------ */
   .badge {
-    @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium leading-5;
+    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium leading-5 ring-1 ring-inset;
   }
 
+  /* Tables ------------------------------------------------------------------ */
   .th {
-    @apply px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-ink-500;
+    @apply bg-ink-50/80 px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-500;
   }
-  .dark .th { @apply text-ink-400; }
-  .td { @apply px-3 py-2.5 text-sm align-middle; }
+  .dark .th { @apply bg-white/[0.02] text-ink-400; }
+  .td { @apply px-4 py-3 align-middle text-sm; }
 
-  .row-hover { @apply hover:bg-ink-50/80 transition-colors; }
-  .dark .row-hover { @apply hover:bg-ink-850/60; }
+  .row-hover { @apply transition-colors hover:bg-brand-50/50; }
+  .dark .row-hover { @apply hover:bg-white/[0.025]; }
 
-  .link { @apply text-brand-600 hover:text-brand-700 hover:underline underline-offset-2; }
+  .link { @apply font-medium text-brand-600 underline-offset-2 hover:text-brand-700 hover:underline; }
   .dark .link { @apply text-brand-300 hover:text-brand-200; }
 
-  .skeleton { @apply animate-pulse rounded bg-ink-200; }
-  .dark .skeleton { @apply bg-ink-800; }
+  .skeleton { @apply relative overflow-hidden rounded-lg bg-ink-200/70; }
+  .dark .skeleton { @apply bg-white/[0.05]; }
+  .skeleton::after {
+    content: '';
+    @apply absolute inset-0 -translate-x-full;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+    animation: shimmer 1.4s infinite;
+  }
+  .dark .skeleton::after { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05), transparent); }
+
+  .brand-wash {
+    background:
+      radial-gradient(60rem 22rem at 0% 0%, rgba(11, 88, 224, 0.10), transparent 60%),
+      radial-gradient(40rem 18rem at 100% 0%, rgba(53, 181, 220, 0.10), transparent 60%);
+  }
+}
+
+@layer utilities {
+  .text-balance { text-wrap: balance; }
+  .animate-page { animation: page-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+}
+
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes shimmer {
+  100% { transform: translateX(100%); }
+}
+
+/* Login brand panel: two slow-drifting light sources behind the copy. */
+.login-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(70px);
+  pointer-events: none;
+}
+.login-orb-a {
+  width: 28rem; height: 28rem; top: -8rem; left: -6rem;
+  background: radial-gradient(circle, rgba(53, 181, 220, 0.45), transparent 65%);
+  animation: orb-drift 18s ease-in-out infinite alternate;
+}
+.login-orb-b {
+  width: 32rem; height: 32rem; bottom: -12rem; right: -10rem;
+  background: radial-gradient(circle, rgba(11, 88, 224, 0.55), transparent 65%);
+  animation: orb-drift 22s ease-in-out infinite alternate-reverse;
+}
+@keyframes orb-drift {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(3rem, 2rem) scale(1.12); }
 }

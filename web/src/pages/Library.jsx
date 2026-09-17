@@ -9,6 +9,10 @@ import {
 import { fmtDate, fmtMoney, todayISO } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
 
+import {
+  Bookmark, Library, Plus,
+} from 'lucide-react';
+
 export function LibraryCatalogue() {
   const { can } = useAuth();
   const toast = useToast();
@@ -78,7 +82,7 @@ export function LibraryCatalogue() {
             )}
             {can('library.manage') && (
               <button type="button" className="btn-primary" onClick={() => setAdding(true)}>
-                <span aria-hidden>＋</span> Add book
+                <Plus /> Add book
               </button>
             )}
           </>
@@ -177,7 +181,7 @@ export function LibraryCatalogue() {
                 rows={books.rows}
                 empty={(
                   <EmptyState
-                    icon="📗"
+                    icon={Library}
                     title="The catalogue is empty"
                     message="Add the first title to start issuing books."
                     action={can('library.manage') && (
@@ -254,7 +258,7 @@ export function LibraryCatalogue() {
               },
             ]}
             rows={issues.rows}
-            empty={<EmptyState icon="🔖" title="No loans" />}
+            empty={<EmptyState icon={Bookmark} title="No loans" />}
           />
           <Pagination page={issues.page} limit={issues.limit} total={issues.total} onPage={issues.setPage} />
         </Card>
@@ -274,7 +278,7 @@ export function LibraryCatalogue() {
           </>
         )}
       >
-        <form id="book-form" onSubmit={addBook} className="grid gap-4 sm:grid-cols-2">
+        <form id="book-form" onSubmit={addBook} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {error && (
             <div role="alert" className="rounded-lg border border-red-500/40 bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-200 sm:col-span-2">
               {error}
@@ -495,7 +499,7 @@ export function MyBooks() {
               { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
             ]}
             rows={data}
-            empty={<EmptyState icon="📗" title="You have not borrowed anything yet" message="Browse the catalogue and ask the library to issue a book." />}
+            empty={<EmptyState icon={Library} title="You have not borrowed anything yet" message="Browse the catalogue and ask the library to issue a book." />}
           />
         )}
       </Card>

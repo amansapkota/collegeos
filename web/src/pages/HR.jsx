@@ -9,6 +9,10 @@ import {
 import { fmtDate, fmtMoney, fmtNumber } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
 
+import {
+  FileSpreadsheet, Palmtree, Paperclip, Plus, Wallet, X,
+} from 'lucide-react';
+
 // =========================================================================
 // Leave
 // =========================================================================
@@ -72,7 +76,7 @@ export function Leave() {
         subtitle={canReview ? 'Requests from staff, and your own.' : 'Your leave requests and remaining entitlement.'}
         actions={can('leave.apply') && (
           <button type="button" className="btn-primary" onClick={() => setOpen(true)}>
-            <span aria-hidden>＋</span> Apply for leave
+            <Plus /> Apply for leave
           </button>
         )}
       />
@@ -152,7 +156,7 @@ export function Leave() {
                 },
               ]}
               rows={list.rows}
-              empty={<EmptyState icon="🌴" title="No leave requests" message="Apply for leave and it will appear here for approval." />}
+              empty={<EmptyState icon={Palmtree} title="No leave requests" message="Apply for leave and it will appear here for approval." />}
             />
             <Pagination page={list.page} limit={list.limit} total={list.total} onPage={list.setPage} />
           </>
@@ -172,7 +176,7 @@ export function Leave() {
           </>
         )}
       >
-        <form id="leave-form" onSubmit={apply} className="grid gap-4 sm:grid-cols-2">
+        <form id="leave-form" onSubmit={apply} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {error && (
             <div role="alert" className="rounded-lg border border-red-500/40 bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-200 sm:col-span-2">
               {error}
@@ -222,7 +226,7 @@ export function Leave() {
               <p className="mt-3 rounded-lg bg-ink-50 px-3 py-2 text-sm dark:bg-ink-850">{reviewing.reason}</p>
             )}
             {reviewing.attachment_path && (
-              <a className="btn-secondary btn-sm mt-3" href={api.fileUrl(reviewing.attachment_path, true)}>📎 Attachment</a>
+              <a className="btn-secondary btn-sm mt-3" href={api.fileUrl(reviewing.attachment_path, true)}><Paperclip className="h-3.5 w-3.5" /> Attachment</a>
             )}
             <Field label="Remarks" className="mt-4">
               <Textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} rows={2} />
@@ -326,7 +330,7 @@ export function Payroll() {
               value={r.amount}
               onChange={(e) => setRows((s) => s.map((x, j) => (j === i ? { ...x, amount: e.target.value } : x)))}
             />
-            <button type="button" className="btn-ghost btn-sm" onClick={() => setRows((s) => s.filter((_, j) => j !== i))} aria-label="Remove">✕</button>
+            <button type="button" className="btn-ghost btn-sm" onClick={() => setRows((s) => s.filter((_, j) => j !== i))} aria-label="Remove"><X className="h-4 w-4" /></button>
           </div>
         ))}
         <button type="button" className="btn-secondary btn-sm" onClick={() => setRows((s) => [...s, { k: '', amount: '' }])}>
@@ -343,12 +347,12 @@ export function Payroll() {
         subtitle="Monthly periods, draft payslips, then a single close that issues them all."
         actions={can('payroll.manage') && (
           <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
-            <span aria-hidden>＋</span> New period
+            <Plus /> New period
           </button>
         )}
       />
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card title="Periods" bodyClass="" className="lg:col-span-1">
           {periods.loading ? <Loading rows={3} /> : (
             <ul className="divide-y divide-ink-100 dark:divide-ink-800/70">
@@ -378,7 +382,7 @@ export function Payroll() {
                 </li>
               ))}
               {periods.data && periods.data.length === 0 && (
-                <li><EmptyState icon="💰" title="No payroll periods" message="Create one for the current month." /></li>
+                <li><EmptyState icon={Wallet} title="No payroll periods" message="Create one for the current month." /></li>
               )}
             </ul>
           )}
@@ -386,7 +390,7 @@ export function Payroll() {
 
         <Card title="Payslips" bodyClass="" className="lg:col-span-2">
           {!selected ? (
-            <EmptyState icon="🧮" title="Choose a period" message="Pick a payroll period to see its payslips." />
+            <EmptyState icon={FileSpreadsheet} title="Choose a period" message="Pick a payroll period to see its payslips." />
           ) : (
             <Table
               loading={payslips.loading}
@@ -410,7 +414,7 @@ export function Payroll() {
                 }] : []),
               ]}
               rows={payslips.data}
-              empty={<EmptyState icon="🧮" title="No payslips yet" message="Press Generate on the period to create drafts from basic salaries." />}
+              empty={<EmptyState icon={FileSpreadsheet} title="No payslips yet" message="Press Generate on the period to create drafts from basic salaries." />}
             />
           )}
         </Card>
@@ -429,7 +433,7 @@ export function Payroll() {
           </>
         )}
       >
-        <form id="pp-form" onSubmit={createPeriod} className="grid gap-4 sm:grid-cols-2">
+        <form id="pp-form" onSubmit={createPeriod} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Year" required>
             <Input type="number" value={form.year} onChange={(e) => setForm((s) => ({ ...s, year: e.target.value }))} />
           </Field>
@@ -501,7 +505,7 @@ export function MyPayslips() {
               { key: '_pdf', header: '', className: 'text-right', render: (r) => <a className="btn-secondary btn-sm" href={api.docUrl('payslip', r.id)} target="_blank" rel="noreferrer">PDF</a> },
             ]}
             rows={data}
-            empty={<EmptyState icon="🧮" title="No payslips yet" message="They appear here once payroll is closed for a month." />}
+            empty={<EmptyState icon={FileSpreadsheet} title="No payslips yet" message="They appear here once payroll is closed for a month." />}
           />
         )}
       </Card>

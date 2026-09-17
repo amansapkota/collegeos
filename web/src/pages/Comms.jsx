@@ -12,6 +12,10 @@ import { fmtDate, fmtDateTime, fmtRelative, fmtTime, DAY_NAMES, initials } from 
 import { useAuth } from '../context/AuthContext';
 import { useWard } from '../context/WardContext';
 
+import {
+  CalendarClock, ChevronLeft, ChevronRight, FileText, Megaphone, MessageSquareWarning, MessagesSquare, Paperclip, Pin, Plus, X,
+} from 'lucide-react';
+
 const opts = (rows) => (rows || []).map((r) => ({ value: r.id, label: r.name }));
 const PRIORITY_TONE = { normal: 'gray', important: 'amber', urgent: 'red' };
 
@@ -64,7 +68,7 @@ export function Notices() {
         subtitle="Announcements for the college, a department, a batch or a single class."
         actions={can('notices.manage') && (
           <button type="button" className="btn-primary" onClick={() => setOpen(true)}>
-            <span aria-hidden>＋</span> New notice
+            <Plus /> New notice
           </button>
         )}
       />
@@ -82,7 +86,7 @@ export function Notices() {
         {list.error ? <ErrorState error={list.error} onRetry={list.refetch} /> : list.loading ? <div className="p-4"><Loading rows={5} /></div> : (
           <>
             {list.rows.length === 0 ? (
-              <EmptyState icon="📢" title="No notices" message="Announcements will appear here." />
+              <EmptyState icon={Megaphone} title="No notices" message="Announcements will appear here." />
             ) : (
               <ul className="divide-y divide-ink-100 dark:divide-ink-800/70">
                 {list.rows.map((n) => (
@@ -93,7 +97,7 @@ export function Notices() {
                       className="block w-full px-4 py-4 text-left row-hover sm:px-5"
                     >
                       <div className="flex flex-wrap items-center gap-2">
-                        {!!n.is_pinned && <span aria-label="Pinned">📌</span>}
+                        {!!n.is_pinned && <Pin className="h-3.5 w-3.5 text-brand-500" aria-label="Pinned" />}
                         <span className="font-medium text-ink-900 dark:text-white">{n.title}</span>
                         {n.priority !== 'normal' && <Badge tone={PRIORITY_TONE[n.priority]}>{n.priority}</Badge>}
                         {n.status !== 'published' && <StatusBadge status={n.status} />}
@@ -102,7 +106,7 @@ export function Notices() {
                       <p className="mt-1 line-clamp-2 text-sm text-ink-600 dark:text-ink-300">{n.body}</p>
                       <p className="mt-1.5 text-xs text-ink-500">
                         {n.created_by_name || 'Administration'} · {fmtRelative(n.published_at || n.created_at)}
-                        {n.attachment_path && ' · 📎 attachment'}
+                        {n.attachment_path && <span className="inline-flex items-center gap-1"> · <Paperclip className="h-3 w-3" /> attachment</span>}
                       </p>
                     </button>
                   </li>
@@ -128,7 +132,7 @@ export function Notices() {
           </>
         )}
       >
-        <form id="notice-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+        <form id="notice-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {error && (
             <div role="alert" className="rounded-lg border border-red-500/40 bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-200 sm:col-span-2">
               {error}
@@ -202,7 +206,7 @@ export function NoticeDetail() {
   return (
     <>
       <PageHeader
-        breadcrumb={<Link to="/notices" className="link">← All notices</Link>}
+        breadcrumb={<Link to="/notices" className="link inline-flex items-center gap-1"><ChevronLeft className="h-3.5 w-3.5" />All notices</Link>}
         title={data.title}
         subtitle={`${data.created_by_name || 'Administration'} · ${fmtDateTime(data.published_at || data.created_at)}`}
         actions={(
@@ -229,7 +233,7 @@ export function NoticeDetail() {
         <div className="whitespace-pre-wrap text-[15px] leading-relaxed text-ink-800 dark:text-ink-100">{data.body}</div>
         {data.attachment_path && (
           <a className="btn-secondary mt-5" href={api.fileUrl(data.attachment_path, true)}>
-            📎 {data.attachment_name || 'Download attachment'}
+            <Paperclip className="h-3.5 w-3.5" /> {data.attachment_name || 'Download attachment'}
           </a>
         )}
       </Card>
@@ -278,15 +282,15 @@ export function Messages() {
         subtitle="Private conversations with students, parents and staff."
         actions={can('messages.send') && (
           <button type="button" className="btn-primary" onClick={() => setComposing(true)}>
-            <span aria-hidden>＋</span> New message
+            <Plus /> New message
           </button>
         )}
       />
 
-      <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_1fr]">
         <Card bodyClass="" className={threadId ? 'hidden lg:block' : ''}>
           {threads.loading ? <div className="p-4"><Loading rows={4} /></div> : (threads.data || []).length === 0 ? (
-            <EmptyState icon="💬" title="No conversations" message="Start one with the New message button." />
+            <EmptyState icon={MessagesSquare} title="No conversations" message="Start one with the New message button." />
           ) : (
             <ul className="max-h-[70vh] divide-y divide-ink-100 overflow-y-auto dark:divide-ink-800/70">
               {threads.data.map((t) => (
@@ -314,13 +318,13 @@ export function Messages() {
 
         <Card bodyClass="" className={!threadId ? 'hidden lg:block' : ''}>
           {!threadId ? (
-            <EmptyState icon="💬" title="Choose a conversation" />
+            <EmptyState icon={MessagesSquare} title="Choose a conversation" />
           ) : thread.loading ? <div className="p-4"><Loading rows={5} /></div> : thread.error ? (
             <ErrorState error={thread.error} onRetry={thread.refetch} />
           ) : thread.data && (
             <div className="flex h-[70vh] flex-col">
               <div className="flex items-center gap-3 border-b border-ink-200 px-4 py-3 dark:border-ink-800">
-                <button type="button" className="btn-ghost btn-sm lg:hidden" onClick={() => navigate('/messages')}>←</button>
+                <button type="button" className="btn-ghost btn-sm lg:hidden" onClick={() => navigate('/messages')}><ChevronLeft /></button>
                 <div className="min-w-0">
                   <p className="truncate font-medium text-ink-900 dark:text-white">{thread.data.subject}</p>
                   <p className="truncate text-xs text-ink-500">{thread.data.participants.map((p) => p.full_name).join(', ')}</p>
@@ -342,7 +346,7 @@ export function Messages() {
                         {!mine && <p className="mb-0.5 text-[11px] font-semibold opacity-70">{m.sender_name}</p>}
                         <p className="whitespace-pre-wrap">{m.body}</p>
                         {m.attachment_path && (
-                          <a className="mt-1 block text-xs underline" href={api.fileUrl(m.attachment_path, true)}>📎 {m.attachment_name}</a>
+                          <a className="mt-1 block text-xs underline" href={api.fileUrl(m.attachment_path, true)}><Paperclip className="h-3.5 w-3.5" /> {m.attachment_name}</a>
                         )}
                         <p className="mt-1 text-[10px] opacity-60">{fmtRelative(m.created_at)}</p>
                       </div>
@@ -425,7 +429,7 @@ function ComposeModal({ open, onClose, onSent }) {
                 onClick={() => setPicked((s) => s.filter((x) => x.id !== p.id))}
                 className="badge bg-brand-100 text-brand-800 dark:bg-brand-950 dark:text-brand-200"
               >
-                {p.full_name} ✕
+                {p.full_name} <X className="h-3 w-3" />
               </button>
             ))}
           </div>
@@ -490,7 +494,7 @@ export function Calendar() {
   if (listView && can('calendar.manage')) {
     return (
       <>
-        <div className="mb-3"><button type="button" className="btn-secondary btn-sm" onClick={() => setListView(false)}>← Month view</button></div>
+        <div className="mb-3"><button type="button" className="btn-secondary btn-sm" onClick={() => setListView(false)}><ChevronLeft /> Month view</button></div>
         <ResourcePage
           title="Calendar events"
           subtitle="Holidays, exam windows, deadlines and events."
@@ -525,11 +529,11 @@ export function Calendar() {
         subtitle="Holidays, exams, deadlines and events."
         actions={(
           <>
-            <button type="button" className="btn-secondary btn-sm" onClick={() => setMonth(new Date(year, m - 1, 1))}>←</button>
+            <button type="button" className="btn-secondary btn-sm" onClick={() => setMonth(new Date(year, m - 1, 1))}><ChevronLeft /></button>
             <span className="min-w-[9rem] text-center text-sm font-medium">
               {month.toLocaleString('en', { month: 'long', year: 'numeric' })}
             </span>
-            <button type="button" className="btn-secondary btn-sm" onClick={() => setMonth(new Date(year, m + 1, 1))}>→</button>
+            <button type="button" className="btn-secondary btn-sm" onClick={() => setMonth(new Date(year, m + 1, 1))}><ChevronRight /></button>
             {can('calendar.manage') && (
               <button type="button" className="btn-primary" onClick={() => setListView(true)}>Manage events</button>
             )}
@@ -596,9 +600,9 @@ export function Timetable() {
       {error && <ErrorState error={error} onRetry={refetch} />}
       {data && (
         data.every((d) => d.slots.length === 0) ? (
-          <Card><EmptyState icon="🗓" title="Nothing scheduled" message="Timetable slots are added from each class page." /></Card>
+          <Card><EmptyState icon={CalendarClock} title="Nothing scheduled" message="Timetable slots are added from each class page." /></Card>
         ) : (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             {data.filter((d) => d.slots.length > 0).map((d) => (
               <Card
                 key={d.day}
@@ -683,7 +687,7 @@ export function Complaints() {
         subtitle={canHandle ? 'Issues raised by students, parents and staff.' : 'Raise an issue or give feedback to the college.'}
         actions={can('complaints.submit') && (
           <button type="button" className="btn-primary" onClick={() => setOpen(true)}>
-            <span aria-hidden>＋</span> New
+            <Plus /> New
           </button>
         )}
       />
@@ -724,7 +728,7 @@ export function Complaints() {
             },
           ]}
           rows={list.rows}
-          empty={<EmptyState icon="🛎" title="Nothing raised" />}
+          empty={<EmptyState icon={MessageSquareWarning} title="Nothing raised" />}
         />
         <Pagination page={list.page} limit={list.limit} total={list.total} onPage={list.setPage} />
       </Card>
@@ -742,7 +746,7 @@ export function Complaints() {
           </>
         )}
       >
-        <form id="cmp-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+        <form id="cmp-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Category">
             <Select value={form.category} onChange={(e) => setForm((s) => ({ ...s, category: e.target.value }))} placeholder={undefined}
               options={['general', 'academic', 'facilities', 'finance', 'transport', 'harassment', 'suggestion'].map((v) => ({ value: v, label: v }))} />
@@ -844,7 +848,7 @@ export function Documents() {
         title="Documents & certificates"
         subtitle="Certificates, transcripts and records issued by the college."
         actions={can('documents.manage') && (
-          <button type="button" className="btn-primary" onClick={() => setOpen(true)}><span aria-hidden>＋</span> Upload</button>
+          <button type="button" className="btn-primary" onClick={() => setOpen(true)}><Plus /> Upload</button>
         )}
       />
       <Card bodyClass="">
@@ -874,7 +878,7 @@ export function Documents() {
             },
           ]}
           rows={list.rows}
-          empty={<EmptyState icon="📄" title="No documents" />}
+          empty={<EmptyState icon={FileText} title="No documents" />}
         />
         <Pagination page={list.page} limit={list.limit} total={list.total} onPage={list.setPage} />
       </Card>
@@ -892,7 +896,7 @@ export function Documents() {
           </>
         )}
       >
-        <form id="doc-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+        <form id="doc-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Title" required className="sm:col-span-2">
             <Input value={form.title || ''} onChange={(e) => setForm((s) => ({ ...s, title: e.target.value }))} required />
           </Field>
