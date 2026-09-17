@@ -337,4 +337,111 @@ router.post('/scan', can('attendance.manage'), asyncHandler(async (req, res) => 
   res.json(out);
 }));
 
+// --- Day-wise registers -----------------------------------------------------
+//
+// Colleges that mark attendance once a day for a whole section, rather than
+// in every class. The records land in the same table as subject registers, so
+// a student's attendance percentage is still one calculation.
+
+// Who may take a section's daily register: anyone who can manage attendance,
+// but a plain teacher only for a section they actually teach.
+async function assertCanTakeSection(req, sectionId) {
+  if (req.isSuper || req.permissions.includes('attendance.report')) return;
+  const mine = await db.one(
+    `SELECT 1 AS ok FROM course_offerings o
+       JOIN terms t ON t.id = o.term_id AND t.is_current = 1
+      WHERE o.section_id = ? AND o.faculty_id = ? LIMIT 1`,
+    [sectionId, req.user.id],
+  );
+  if (!mine) throw ApiError.forbidden('You do not teach this section');
+}
+
+router.get('/daily', can('attendance.view'), asyncHandler(async (req, res) => {
+  const sectionId = V.int(req.query.section_id, { field: 'Section', required: true });
+  const date = V.date(req.query.date, { field: 'Date', required: true });
+  await assertCanTakeSection(req, sectionId);
+
+  const session = await db.one(
+    "SELECT * FROM attendance_sessions WHERE section_id = ? AND session_date = ? AND kind = 'daily'",
+    [sectionId, date],
+  );
+  const students = await db.query(
+    `SELECT s.id AS student_id, s.admission_no, s.roll_no, u.full_name, u.avatar_path,
+            ar.status, ar.remarks
+       FROM students s
+       JOIN users u ON u.id = s.user_id
+       LEFT JOIN attendance_records ar ON ar.student_id = s.id AND ar.session_id = ?
+      WHERE s.section_id = ? AND s.status = 'active'
+      ORDER BY CAST(s.roll_no AS UNSIGNED), u.full_name`,
+    [session ? session.id : 0, sectionId],
+  );
+  const section = await db.one(
+    `SELECT sec.id, sec.name, b.name AS batch_name, p.name AS program_name
+       FROM sections sec
+       LEFT JOIN batches b ON b.id = sec.batch_id
+       LEFT JOIN programs p ON p.id = b.program_id
+      WHERE sec.id = ?`, [sectionId],
+  );
+  res.json({ session, section, date, students });
+}));
+
+router.post('/daily', can('attendance.manage'), asyncHandler(async (req, res) => {
+  const sectionId = V.int(req.body.section_id, { field: 'Section', required: true });
+  const date = V.date(req.body.session_date, { field: 'Date', required: true });
+  const note = V.str(req.body.note, { field: 'Note', max: 255 });
+  const records = Array.isArray(req.body.records) ? req.body.records : null;
+  if (!records || !records.length) throw ApiError.unprocessable('No attendance was submitted');
+  await assertCanTakeSection(req, sectionId);
+
+  if (new Date(`${date}T00:00:00`) > new Date(new Date().toDateString())) {
+    throw ApiError.unprocessable('That date is in the future');
+  }
+
+  const saved = await db.tx(async (t) => {
+    let session = await t.one(
+      "SELECT id, status FROM attendance_sessions WHERE section_id = ? AND session_date = ? AND kind = 'daily'",
+      [sectionId, date],
+    );
+    if (session && session.status === 'locked') throw ApiError.conflict('That register is locked');
+    if (session) {
+      await t.exec('UPDATE attendance_sessions SET topic = ?, taken_by = ? WHERE id = ?', [note, req.user.id, session.id]);
+    } else {
+      const created = await t.exec(
+        `INSERT INTO attendance_sessions (section_id, kind, session_date, topic, taken_by, status)
+         VALUES (?, 'daily', ?, ?, ?, 'submitted')`,
+        [sectionId, date, note, req.user.id],
+      );
+      session = { id: created.insertId };
+    }
+
+    let count = 0;
+    for (const row of records) {
+      const studentId = V.int(row.student_id, { field: 'Student', required: true });
+      const status = V.enum_(row.status, STATUSES, { field: 'Status', required: true });
+      await t.exec(
+        `INSERT INTO attendance_records (session_id, student_id, status, remarks) VALUES (?,?,?,?)
+         ON DUPLICATE KEY UPDATE status = VALUES(status), remarks = VALUES(remarks)`,
+        [session.id, studentId, status, V.str(row.remarks, { field: 'Remark', max: 255 })],
+      );
+      count += 1;
+    }
+    return { sessionId: session.id, count };
+  });
+
+  await audit(req, 'attendance.daily_save', 'section', sectionId, { date, count: saved.count });
+  res.json({ ok: true, ...saved });
+}));
+
+// A teacher scanning cards into today's day register. Which register it is
+// follows from the student's own section, so nothing has to be chosen.
+router.post('/scan-day', can('attendance.manage'), asyncHandler(async (req, res) => {
+  const code = String(req.body.code || '').slice(0, 200);
+  if (!code) throw ApiError.badRequest('No card was read');
+  if (await checkin.mode() !== 'daily') {
+    throw ApiError.badRequest('This college takes attendance per class. Scan from inside a class register instead.');
+  }
+  const out = await checkin.tap({ code, scannedBy: req.user.id, source: 'teacher', ip: req.ip });
+  res.json(out);
+}));
+
 module.exports = router;

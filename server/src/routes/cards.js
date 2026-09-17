@@ -5,6 +5,10 @@ const db = require('../config/db');
 const cards = require('../services/cards');
 const qr = require('../services/qr');
 const template = require('../services/cardTemplate');
+const ai = require('../services/ai');
+const fs = require('fs');
+const { z } = require('zod');
+const { makeUploader, IMAGE_TYPES } = require('../middleware/upload');
 const settings = require('../services/settings');
 const { can } = require('../middleware/rbac');
 const { audit } = require('../middleware/audit');
@@ -372,6 +376,99 @@ router.put('/:id/details', can('idcards.manage'), asyncHandler(async (req, res) 
   const tpl = await template.load(settings);
   res.json({ ok: true, card: cardView(updated, tpl) });
 }));
+
+// Read a college's existing card and propose a matching design.
+//
+// Colleges already have a card their students recognise. Rather than make
+// them rebuild it by hand, the picture is read and turned into the same
+// template the designer edits - which they then review and save, or discard.
+// Nothing is applied automatically.
+const cardImageUpload = makeUploader('cardrefs', { allow: IMAGE_TYPES, maxMb: 6 });
+
+const CardDesignSchema = z.object({
+  accent: z.string().describe('The dominant colour of the card header or border, as #rrggbb'),
+  two_sided: z.boolean().describe('True only if the picture clearly shows a back side as well as a front'),
+  show_photo: z.boolean().describe('Whether a photograph of the holder appears on the card'),
+  show_qr: z.boolean().describe('Whether a QR code or barcode appears on the card'),
+  signatory: z.string().describe('The title under any signature line, such as Principal. Empty string if there is none'),
+  back_note: z.string().describe('Any terms or instructions printed in small type. Empty string if there are none'),
+  front_fields: z.array(z.string()).describe('Field keys visible on the front, from the allowed list, in the order shown'),
+  back_fields: z.array(z.string()).describe('Field keys visible on the back, from the allowed list'),
+  notes: z.string().describe('One short sentence on anything in the design that this system cannot reproduce'),
+});
+
+router.post(
+  '/template/from-image',
+  can('idcards.manage'),
+  cardImageUpload.single('file'),
+  asyncHandler(async (req, res) => {
+    if (!req.file) throw ApiError.unprocessable('Choose a picture of the card');
+    const holderType = V.enum_(req.body.holder_type, ['student', 'staff'], { field: 'Card holder', fallback: 'student' }) || 'student';
+    const allowed = template.FIELDS[holderType].map((f) => `${f.key} (${f.label})`).join(', ');
+
+    let buffer;
+    try {
+      buffer = fs.readFileSync(req.file.path);
+    } finally {
+      // The picture is only needed for this one call.
+      fs.unlink(req.file.path, () => {});
+    }
+
+    const proposal = await ai.structured(req, 'idcard_design', {
+      system: 'You read a photograph or scan of an identity card and describe its design so it can be '
+        + 'recreated. Report only what is visible. Where the card shows a detail this system has no '
+        + 'field for, leave it out and mention it in notes rather than inventing a field.',
+      content: [
+        {
+          type: 'image',
+          source: { type: 'base64', media_type: req.file.mimetype, data: buffer.toString('base64') },
+        },
+        {
+          type: 'text',
+          text: `Describe this ${holderType} ID card as a design.\n\n`
+            + `Field keys you may use: ${allowed}.\n\n`
+            + 'Use at most 3 front fields and 6 back fields. If only one side is shown, set two_sided '
+            + 'to false and leave back_fields empty. Give accent as the strongest colour of the header '
+            + 'band, or of the border if there is no band.',
+        },
+      ],
+      schema: CardDesignSchema,
+      maxTokens: 2000,
+    });
+
+    // The model is told which keys exist, but the template is still filtered
+    // here: a proposal must not be able to introduce a field the card cannot
+    // render.
+    const known = new Set(template.FIELDS[holderType].map((f) => f.key));
+    const clean = (list, limit) => [...new Set((list || []).filter((k) => known.has(k)))].slice(0, limit);
+    const accent = /^#[0-9a-f]{6}$/i.test(String(proposal.accent || '')) ? proposal.accent : template.DEFAULTS.accent;
+
+    const current = await template.load(settings);
+    await audit(req, 'idcard.design_from_image', 'settings', null, { holderType });
+
+    res.json({
+      proposal: {
+        ...current,
+        accent,
+        two_sided: !!proposal.two_sided,
+        show_photo: !!proposal.show_photo,
+        show_qr: !!proposal.show_qr,
+        signatory: String(proposal.signatory || '').slice(0, 60),
+        back_note: String(proposal.back_note || '').slice(0, 400),
+        front_fields: {
+          ...current.front_fields,
+          [holderType]: clean(proposal.front_fields, 3).length ? clean(proposal.front_fields, 3) : current.front_fields[holderType],
+        },
+        back_fields: {
+          ...current.back_fields,
+          [holderType]: clean(proposal.back_fields, 6),
+        },
+      },
+      notes: String(proposal.notes || ''),
+      dropped: (proposal.front_fields || []).concat(proposal.back_fields || []).filter((k) => !known.has(k)),
+    });
+  }),
+);
 
 // --- Check-in devices ------------------------------------------------------
 

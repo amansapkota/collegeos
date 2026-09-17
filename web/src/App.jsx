@@ -43,6 +43,7 @@ import DemoRequests from './pages/DemoRequests';
 import IdCards from './pages/IdCards';
 import CheckinDevices from './pages/CheckinDevices';
 import LiveBoard from './pages/LiveBoard';
+import DailyAttendance from './pages/DailyAttendance';
 import Kiosk from './pages/Kiosk';
 
 function RequireAuth({ children }) {
@@ -217,6 +218,7 @@ export default function App() {
         <Route path="id-cards" element={<Guard perm={['idcards.view']}><IdCards /></Guard>} />
         <Route path="settings/check-in" element={<Guard perm={['devices.view']}><CheckinDevices /></Guard>} />
         <Route path="attendance/live" element={<Guard perm={['attendance.report']}><LiveBoard /></Guard>} />
+        <Route path="attendance/daily" element={<Guard perm={['attendance.view']}><DailyAttendance /></Guard>} />
         <Route path="audit" element={<Guard perm={['audit.view']}><Audit /></Guard>} />
 
         <Route path="*" element={<NotFound />} />

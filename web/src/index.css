@@ -139,7 +139,10 @@
   /* Motion ------------------------------------------------------------------
      Lists stagger their own children so a screen assembles instead of
      appearing all at once. */
-  .stagger > * { animation: slide-up .4s cubic-bezier(.2,.8,.2,1) both; }
+  /* `backwards`, not `both`: a finished `both` animation keeps an identity
+     transform, and any element with a transform becomes the containing block
+     for fixed-position children. */
+  .stagger > * { animation: slide-up .4s cubic-bezier(.2,.8,.2,1) backwards; }
   .stagger > *:nth-child(1) { animation-delay: 20ms; }
   .stagger > *:nth-child(2) { animation-delay: 60ms; }
   .stagger > *:nth-child(3) { animation-delay: 100ms; }
@@ -164,7 +167,7 @@
 
 @layer utilities {
   .text-balance { text-wrap: balance; }
-  .animate-page { animation: page-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .animate-page { animation: page-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
   /* Painting hints, set only where an element really does animate. */
   .will-move { will-change: transform, opacity; }
 }

@@ -16,6 +16,76 @@ const toMinutes = (t) => {
 };
 const hhmm = (t) => String(t).slice(0, 5);
 
+// Which kind of register this college keeps.
+async function mode() {
+  const value = await settings.get('attendance.mode', 'subject');
+  return value === 'daily' ? 'daily' : 'subject';
+}
+
+// A tap in day mode: one register per section per day. No timetable is
+// consulted, which is the point - the student is simply here today.
+async function dailyTap(card, base, now) {
+  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const student = await db.one('SELECT section_id FROM students WHERE id = ?', [card.student_id]);
+  if (!student || !student.section_id) {
+    await log({ ...base, result: 'no_session' });
+    return {
+      ok: false,
+      result: 'no_session',
+      message: 'This student is not in a section yet, so there is no daily register to mark.',
+      student: holder(card),
+    };
+  }
+
+  const dayStart = String(await settings.get('attendance.day_start', '10:00'));
+  const lateAfter = Number(await settings.get('attendance.checkin_late_minutes', 10));
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  const status = minutes > toMinutes(dayStart) + lateAfter ? 'late' : 'present';
+
+  const outcome = await db.tx(async (t) => {
+    let session = await t.one(
+      "SELECT * FROM attendance_sessions WHERE section_id = ? AND session_date = ? AND kind = 'daily'",
+      [student.section_id, date],
+    );
+    if (!session) {
+      const created = await t.exec(
+        `INSERT INTO attendance_sessions (section_id, kind, session_date, status)
+         VALUES (?, 'daily', ?, 'open')`,
+        [student.section_id, date],
+      );
+      session = { id: created.insertId };
+    }
+    const existing = await t.one(
+      'SELECT * FROM attendance_records WHERE session_id = ? AND student_id = ?',
+      [session.id, card.student_id],
+    );
+    if (existing && (existing.status === 'present' || existing.status === 'late')) {
+      return { sessionId: session.id, duplicate: true, status: existing.status };
+    }
+    if (existing) {
+      await t.exec('UPDATE attendance_records SET status = ?, remarks = ? WHERE id = ?',
+        [status, 'Checked in by card', existing.id]);
+    } else {
+      await t.exec('INSERT INTO attendance_records (session_id, student_id, status, remarks) VALUES (?,?,?,?)',
+        [session.id, card.student_id, status, 'Checked in by card']);
+    }
+    return { sessionId: session.id, duplicate: false, status };
+  });
+
+  await db.exec('UPDATE id_cards SET last_used_at = NOW() WHERE id = ?', [card.id]).catch(() => {});
+  await log({ ...base, session_id: outcome.sessionId, result: outcome.duplicate ? 'duplicate' : outcome.status });
+
+  return {
+    ok: true,
+    result: outcome.duplicate ? 'duplicate' : outcome.status,
+    message: outcome.duplicate
+      ? `Already marked ${outcome.status} today.`
+      : outcome.status === 'late' ? 'Marked late for today.' : 'Marked present for today.',
+    student: holder(card),
+    session: { kind: 'daily', date },
+  };
+}
+
 async function windows() {
   return {
     early: Number(await settings.get('attendance.checkin_early_minutes', 15)),
@@ -53,7 +123,8 @@ async function log(row) {
   ).catch((err) => console.error('[checkin] log failed', err.message));
 }
 
-function student(card) {
+// The person on the card, in the shape the kiosk and the log expect.
+function holder(card) {
   return {
     id: card.student_id || card.staff_id,
     type: card.holder_type,
@@ -112,7 +183,7 @@ async function staffTap(card, base, now) {
       : outcome.result === 'checked_out'
         ? `Checked out at ${hhmmNow}${outcome.since ? ` — in since ${outcome.since}` : ''}.`
         : `Already checked in at ${hhmmNow}.`,
-    student: student(card),
+    student: holder(card),
     session: null,
   };
 }
@@ -136,12 +207,12 @@ async function tap({ code, device = null, scannedBy = null, offeringId = null, s
       message: card.status === 'replaced'
         ? 'This card has been replaced. Please use the new one.'
         : `This card is marked ${card.status}.`,
-      student: student(card),
+      student: holder(card),
     };
   }
   if (card.valid_until && new Date(card.valid_until) < new Date(now.toDateString())) {
     await log({ ...base, result: 'inactive_card' });
-    return { ok: false, result: 'inactive_card', message: 'This card has expired.', student: student(card) };
+    return { ok: false, result: 'inactive_card', message: 'This card has expired.', student: holder(card) };
   }
   if (card.holder_type === 'staff') {
     base.staff_id = card.staff_id;
@@ -153,20 +224,23 @@ async function tap({ code, device = null, scannedBy = null, offeringId = null, s
         ok: false,
         result: 'not_enrolled',
         message: 'That is a staff card. Staff check in at a door device, not into a class register.',
-        student: student(card),
+        student: holder(card),
       };
     }
     if (card.staff_status !== 'active' && card.staff_status !== 'on_leave') {
       await log({ ...base, result: 'not_enrolled' });
-      return { ok: false, result: 'not_enrolled', message: 'This staff member is no longer active.', student: student(card) };
+      return { ok: false, result: 'not_enrolled', message: 'This staff member is no longer active.', student: holder(card) };
     }
     return staffTap(card, base, now);
   }
 
   if (card.student_status !== 'active') {
     await log({ ...base, result: 'not_enrolled' });
-    return { ok: false, result: 'not_enrolled', message: 'This student is not currently active.', student: student(card) };
+    return { ok: false, result: 'not_enrolled', message: 'This student is not currently active.', student: holder(card) };
   }
+
+  // A college that marks once a day does not want a timetable lookup.
+  if (!offeringId && await mode() === 'daily') return dailyTap(card, base, now);
 
   // Which class is this tap for?
   const w = await windows();
@@ -182,7 +256,7 @@ async function tap({ code, device = null, scannedBy = null, offeringId = null, s
     );
     if (!enrolled) {
       await log({ ...base, offering_id: offeringId, result: 'not_enrolled' });
-      return { ok: false, result: 'not_enrolled', message: 'This student is not on this class list.', student: student(card) };
+      return { ok: false, result: 'not_enrolled', message: 'This student is not on this class list.', student: holder(card) };
     }
     const info = await db.one(
       `SELECT o.id AS offering_id, c.code AS course_code, c.title AS course_title
@@ -211,7 +285,7 @@ async function tap({ code, device = null, scannedBy = null, offeringId = null, s
       message: device && device.room_id
         ? 'No class for this student in this room right now.'
         : 'No class scheduled for this student right now.',
-      student: student(card),
+      student: holder(card),
     };
   }
 
@@ -270,7 +344,7 @@ async function tap({ code, device = null, scannedBy = null, offeringId = null, s
     message: outcome.duplicate
       ? `Already marked ${outcome.status} for this class.`
       : outcome.status === 'late' ? 'Marked late.' : 'Marked present.',
-    student: student(card),
+    student: holder(card),
     session: {
       offering_id: slot.offering_id,
       course_code: slot.course_code,
@@ -282,4 +356,4 @@ async function tap({ code, device = null, scannedBy = null, offeringId = null, s
   };
 }
 
-module.exports = { tap, currentSlots, windows };
+module.exports = { tap, currentSlots, windows, mode };

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import IdCardArt from './IdCardArt';
@@ -6,7 +6,9 @@ import {
   Modal, Field, Input, Textarea, Checkbox, Spinner, Loading, useToast, Badge,
 } from './ui';
 
-import { RotateCcw, Save } from 'lucide-react';
+import {
+  RotateCcw, Save, Upload, Sparkles, Info,
+} from 'lucide-react';
 
 const MAX_FRONT = 3;
 const MAX_BACK = 6;
@@ -46,6 +48,9 @@ export default function IdCardDesigner({ open, onClose, holderType, onSaved }) {
   const [data, setData] = useState(null);
   const [tpl, setTpl] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [readNote, setReadNote] = useState(null);
+  const fileRef = useRef(null);
 
   useEffect(() => {
     if (!open) return;
@@ -69,6 +74,29 @@ export default function IdCardDesigner({ open, onClose, holderType, onSaved }) {
         : [...current, key].slice(0, limit);
       return { ...t, [where]: { ...t[where], [type]: next } };
     });
+  };
+
+  // Reading the college's existing card and proposing a design from it. The
+  // proposal is loaded into the editor for review; nothing is saved until the
+  // person clicks save, so a misread is harmless.
+  const readExisting = async (file) => {
+    if (!file) return;
+    setReading(true);
+    setReadNote(null);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('holder_type', type);
+      const res = await api.upload('/cards/template/from-image', fd);
+      setTpl(res.proposal);
+      setReadNote(res.notes || 'Design read from your card. Check it, then save.');
+      toast.success('Design read from the picture — review it before saving');
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setReading(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
   };
 
   const save = async () => {
@@ -139,6 +167,33 @@ export default function IdCardDesigner({ open, onClose, holderType, onSaved }) {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
           {/* Controls */}
           <div className="space-y-5">
+            <div className="rounded-xl border border-ai-500/25 bg-ai-500/[0.06] p-4">
+              <p className="flex items-center gap-2 text-sm font-medium text-ink-800 dark:text-ink-100">
+                <Sparkles className="h-4 w-4 text-ai-500" /> Already have a card?
+              </p>
+              <p className="mt-1 text-xs text-ink-600 dark:text-ink-300">
+                Upload a photo or scan of your current ID card and the design is read from it — colours, which
+                details you print, one side or two. You review it here before anything is saved.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button type="button" className="btn-secondary btn-sm" disabled={reading} onClick={() => fileRef.current && fileRef.current.click()}>
+                  {reading ? <Spinner className="h-4 w-4" /> : <Upload />} {reading ? 'Reading the card…' : 'Upload our card'}
+                </button>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(e) => readExisting(e.target.files && e.target.files[0])}
+                />
+              </div>
+              {readNote && (
+                <p className="mt-3 flex items-start gap-2 rounded-lg bg-white/70 px-3 py-2 text-xs text-ink-600 dark:bg-white/[0.04] dark:text-ink-300">
+                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {readNote}
+                </p>
+              )}
+            </div>
+
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Accent colour" hint="Used for the header band and the highlights.">
                 <div className="flex items-center gap-2">

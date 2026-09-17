@@ -66,6 +66,8 @@
           "Attendance registers with SMS alerts to parents",
           "Tap-to-attend student and staff ID cards with door check-in devices",
           "Live check-in board, and staff clock in and out",
+          "Attendance kept per class or once a day for a whole section",
+          "ID card designer with front and back layouts, one-sided or two-sided",
           "Exams, marks entry, GPA, rank and PDF transcripts",
           "Fee invoices with eSewa and Khalti online payment and PDF receipts",
           "HR, leave and payroll with payslips",
@@ -111,6 +113,16 @@
           },
           {
             "@type": "Question",
+            "name": "We mark attendance once a day rather than per class. Does that work?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. Attendance can be kept per class meeting or once a day for a whole section, and it is a single setting. Either way the records land in the same place, so a student's attendance percentage, the shortfall report and the parent alerts all work the same." }
+          },
+          {
+            "@type": "Question",
+            "name": "Can the ID card match the one we already issue?",
+            "acceptedAnswer": { "@type": "Answer", "text": "You choose what appears on the card, its colour, the signature line, the wording on the back, and whether it is one-sided or two-sided. You can also upload a photograph of your current card and have the design read from it, then correct anything before saving." }
+          },
+          {
+            "@type": "Question",
             "name": "Do we need special hardware for card attendance?",
             "acceptedAnswer": { "@type": "Answer", "text": "No. Any tablet, phone or spare laptop with a browser works as a check-in point, and an inexpensive USB barcode scanner is the most reliable reader. Plastic NFC cards can be linked instead if your college already uses them." }
           },
@@ -140,6 +152,7 @@
         <a href="#platform">Platform</a>
         <a href="#portals">Portals</a>
         <a href="#attendance">Attendance</a>
+        <a href="#fit">Made to fit</a>
         <a href="#ai">AI</a>
         <a href="#payments">Payments</a>
         <a href="#security">Security</a>
@@ -370,7 +383,7 @@
         <div class="section-head reveal">
           <p class="kicker">Tap to attend</p>
           <h2>Students tap a card. The register fills itself.</h2>
-          <p>Print ID cards from the records you already hold. A tablet at the door reads them, and attendance is marked against whichever class is actually running at that moment.</p>
+          <p>Print ID cards from the records you already hold. A tablet at the door reads them, and the register fills in — against the class running at that moment, or against the day, whichever way your college marks attendance.</p>
         </div>
 
         <div class="tap-grid">
@@ -399,6 +412,11 @@
               <h3>Staff clock in with the same card</h3>
               <p>First tap in, last tap out, straight onto the payroll sheet. No separate biometric machine to buy or maintain.</p>
             </article>
+            <article class="tap-mini reveal" style="--d:240ms">
+              <span class="m-icon"><i data-icon="list-checks"></i></span>
+              <h3>Subject-wise or once a day</h3>
+              <p>Colleges that mark a register in every class and schools that mark once in the morning both work here. It is one setting, and the attendance percentage is the same calculation either way.</p>
+            </article>
           </div>
         </div>
 
@@ -407,6 +425,40 @@
           <figure class="shot"><img src="/site/shots/live-board.webp" loading="lazy" width="1440" height="900" alt="Live board of today's check-ins" /></figure>
         </div>
         <p class="tap-note reveal"><i data-icon="activity"></i> A live board shows every tap across the college as it happens, and who is still on site.</p>
+      </div>
+    </section>
+
+    <!-- Fits how you already work ---------------------------------------->
+    <section class="section section-fit" id="fit">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">Made to fit</p>
+          <h2>It follows your college, not the other way round.</h2>
+          <p>Every institution already has its own forms, its own card and its own habits. The parts people see are yours to set.</p>
+        </div>
+
+        <div class="fit-grid">
+          <article class="fit-card reveal">
+            <span class="m-icon"><i data-icon="id-card"></i></span>
+            <h3>Your ID card, not ours</h3>
+            <p>Choose what each card shows, the colour, the signature line and the wording on the back — and whether it prints one side or two. Upload a photo of the card you use today and the design is read from it for you to check.</p>
+          </article>
+          <article class="fit-card reveal" style="--d:80ms">
+            <span class="m-icon"><i data-icon="clipboard-check"></i></span>
+            <h3>Attendance your way</h3>
+            <p>A register per class, or one per section each morning. Taken by a teacher, by a door device, or by a phone in the corridor.</p>
+          </article>
+          <article class="fit-card reveal" style="--d:160ms">
+            <span class="m-icon"><i data-icon="image"></i></span>
+            <h3>Your name on every page</h3>
+            <p>Your logo and details print on invoices, receipts, transcripts, payslips and cards. Light and dark versions both, so it reads properly wherever it appears.</p>
+          </article>
+          <article class="fit-card reveal" style="--d:240ms">
+            <span class="m-icon"><i data-icon="sliders-horizontal"></i></span>
+            <h3>Your rules</h3>
+            <p>Grade scale, pass mark, attendance threshold, fee heads, late fines, who may see what — all settings, not code changes.</p>
+          </article>
+        </div>
       </div>
     </section>
 
@@ -596,6 +648,14 @@ printf("%d", *p); // 20</pre>
             <p>You print ID cards from the student records already in the system. A student taps their card at a registered device and is marked present for the class timetabled at that moment, provided they are enrolled in it. The code on the card is a random token rather than the admission number, so a photographed card is worthless on its own, and a lost card can be revoked without affecting anyone else. Staff tap the same way to clock in and out.</p>
           </details>
           <details>
+            <summary>We mark attendance once a day, not per class. Does that work?<i data-icon="plus"></i></summary>
+            <p>Yes. Attendance can be kept per class meeting or once a day for a whole section, and it is a single setting. Either way the records land in the same place, so a student's attendance percentage, the shortfall report and the parent alerts all work the same.</p>
+          </details>
+          <details>
+            <summary>Can the ID card match the one we already issue?<i data-icon="plus"></i></summary>
+            <p>You choose what appears on the card, its colour, the signature line, the wording on the back, and whether it is one-sided or two-sided. You can also upload a photograph of your current card and have the design read from it, then correct anything before saving.</p>
+          </details>
+          <details>
             <summary>Do we need special hardware for it?<i data-icon="plus"></i></summary>
             <p>No. Any tablet, phone or spare laptop with a browser works as a check-in point, and an inexpensive USB barcode scanner is the most reliable reader. Plastic NFC cards can be linked instead if your college already uses them.</p>
           </details>
@@ -657,7 +717,7 @@ printf("%d", *p); // 20</pre>
         <p>Astra College OS is a college ERP and learning platform by Astra Cloud.</p>
       </div>
       <nav class="footer-links" aria-label="Footer">
-        <div><h4>Product</h4><a href="#platform">Platform</a><a href="#portals">Portals</a><a href="#attendance">Attendance</a><a href="#ai">AI</a><a href="#payments">Payments</a></div>
+        <div><h4>Product</h4><a href="#platform">Platform</a><a href="#portals">Portals</a><a href="#attendance">Attendance</a><a href="#fit">Made to fit</a><a href="#ai">AI</a><a href="#payments">Payments</a></div>
         <div><h4>Company</h4><a href="#security">Security</a><a href="#faq">FAQ</a><a href="#demo">Book a demo</a><a href="mailto:mail@astracloud.host">Contact</a></div>
         <div><h4>Access</h4><a href="/login">Sign in</a><a href="/login">Forgot password</a></div>
       </nav>

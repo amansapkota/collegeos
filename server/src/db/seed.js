@@ -284,6 +284,10 @@ async function seedSettings() {
     'library.max_books': { group: 'library', value: 3 },
     'library.fine_per_day': { group: 'library', value: 5 },
     'attendance.min_percent': { group: 'attendance', value: 75 },
+    // 'subject' takes a register per class meeting; 'daily' takes one per
+    // section per day, the way schools that mark once in the morning work.
+    'attendance.mode': { group: 'attendance', value: 'subject' },
+    'attendance.day_start': { group: 'attendance', value: '10:00' },
     // Card check-in windows, in minutes around a timetabled class.
     'attendance.checkin_early_minutes': { group: 'attendance', value: 15 },
     'attendance.checkin_late_minutes': { group: 'attendance', value: 10 },

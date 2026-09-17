@@ -69,6 +69,26 @@ async function applyChanges(conn) {
     }
   }
 
+  // v7.1: day-wise registers alongside subject-wise ones.
+  if (await tableExists(conn, 'attendance_sessions')) {
+    if (!await hasColumn(conn, 'attendance_sessions', 'section_id')) {
+      await conn.query('ALTER TABLE attendance_sessions ADD COLUMN section_id INT NULL AFTER offering_id');
+      await conn.query("ALTER TABLE attendance_sessions ADD COLUMN kind ENUM('subject','daily') NOT NULL DEFAULT 'subject' AFTER section_id");
+      await conn.query('ALTER TABLE attendance_sessions ADD CONSTRAINT fk_as_section FOREIGN KEY (section_id) REFERENCES sections(id) ON DELETE CASCADE');
+      done.push('attendance_sessions.section_id');
+    }
+    if (!await columnIsNullable(conn, 'attendance_sessions', 'offering_id')) {
+      await conn.query('ALTER TABLE attendance_sessions DROP FOREIGN KEY fk_as_off').catch(() => {});
+      await conn.query('ALTER TABLE attendance_sessions MODIFY COLUMN offering_id INT NULL');
+      await conn.query('ALTER TABLE attendance_sessions ADD CONSTRAINT fk_as_off FOREIGN KEY (offering_id) REFERENCES course_offerings(id) ON DELETE CASCADE');
+      done.push('attendance_sessions.offering_id nullable');
+    }
+    if (!await hasIndex(conn, 'attendance_sessions', 'uq_daily_session')) {
+      await conn.query('ALTER TABLE attendance_sessions ADD UNIQUE KEY uq_daily_session (section_id, session_date, kind)');
+      done.push('attendance_sessions uq_daily_session');
+    }
+  }
+
   if (await tableExists(conn, 'attendance_checkins')) {
     if (!await hasColumn(conn, 'attendance_checkins', 'staff_id')) {
       await conn.query('ALTER TABLE attendance_checkins ADD COLUMN staff_id INT NULL AFTER student_id');

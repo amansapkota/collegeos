@@ -48,9 +48,9 @@ export default {
       },
       animation: {
         'fade-in': 'fade-in .18s ease-out',
-        'slide-up': 'slide-up .35s cubic-bezier(.2,.8,.2,1) both',
-        'slide-in-right': 'slide-in-right .3s cubic-bezier(.2,.8,.2,1) both',
-        'pop-in': 'pop-in .22s cubic-bezier(.2,.8,.2,1) both',
+        'slide-up': 'slide-up .35s cubic-bezier(.2,.8,.2,1) backwards',
+        'slide-in-right': 'slide-in-right .3s cubic-bezier(.2,.8,.2,1) backwards',
+        'pop-in': 'pop-in .22s cubic-bezier(.2,.8,.2,1) backwards',
         'ai-sheen': 'ai-sheen 5s linear infinite',
         'pulse-ring': 'pulse-ring 2.2s cubic-bezier(.2,.8,.2,1) infinite',
       },

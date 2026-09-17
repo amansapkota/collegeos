@@ -361,7 +361,13 @@ CREATE TABLE IF NOT EXISTS timetable_slots (
 
 CREATE TABLE IF NOT EXISTS attendance_sessions (
   id          INT AUTO_INCREMENT PRIMARY KEY,
-  offering_id INT NOT NULL,
+  -- A register is either for one class meeting (offering_id) or for a whole
+  -- section on a given day (section_id). Colleges run one way or the other,
+  -- and some run both, so both live in the same table and the same records
+  -- hang off them - attendance percentages stay one calculation.
+  offering_id INT NULL,
+  section_id  INT NULL,
+  kind        ENUM('subject','daily') NOT NULL DEFAULT 'subject',
   session_date DATE NOT NULL,
   period      VARCHAR(30) NULL,
   topic       VARCHAR(255) NULL,
@@ -369,8 +375,10 @@ CREATE TABLE IF NOT EXISTS attendance_sessions (
   status      ENUM('open','submitted','locked') NOT NULL DEFAULT 'submitted',
   created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_as_off FOREIGN KEY (offering_id) REFERENCES course_offerings(id) ON DELETE CASCADE,
+  CONSTRAINT fk_as_section FOREIGN KEY (section_id) REFERENCES sections(id) ON DELETE CASCADE,
   CONSTRAINT fk_as_user FOREIGN KEY (taken_by) REFERENCES users(id) ON DELETE SET NULL,
   UNIQUE KEY uq_att_session (offering_id, session_date, period),
+  UNIQUE KEY uq_daily_session (section_id, session_date, kind),
   INDEX idx_as_date (session_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

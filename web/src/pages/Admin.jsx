@@ -348,6 +348,13 @@ const SETTING_FIELDS = [
     ['attendance.min_percent', 'Minimum attendance %', 'number'],
     ['academics.pass_percent', 'Pass percentage', 'number'],
   ] },
+  { group: 'Attendance', items: [
+    ['attendance.mode', 'How attendance is taken', 'select', [
+      { value: 'subject', label: 'Subject-wise — a register per class' },
+      { value: 'daily', label: 'Day-wise — one register per section, per day' },
+    ]],
+    ['attendance.day_start', 'Day starts at (day-wise only)', 'time'],
+  ] },
   { group: 'Card check-in', items: [
     ['attendance.checkin_early_minutes', 'Open check-in this many minutes before a class', 'number'],
     ['attendance.checkin_late_minutes', 'Count as late after this many minutes', 'number'],
@@ -509,14 +516,23 @@ export function Settings() {
         {SETTING_FIELDS.map((g) => (
           <Card key={g.group} title={g.group}>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {g.items.map(([key, label, type]) => (
-                <Field key={key} label={label} className={type === 'url' || key === 'institution.address' ? 'sm:col-span-2' : ''}>
-                  <Input
-                    type={type}
-                    value={values[key] ?? ''}
-                    disabled={!can('settings.manage')}
-                    onChange={(e) => setValues((s) => ({ ...s, [key]: e.target.value }))}
-                  />
+              {g.items.map(([key, label, type, options]) => (
+                <Field key={key} label={label} className={type === 'url' || type === 'select' || key === 'institution.address' ? 'sm:col-span-2' : ''}>
+                  {type === 'select' ? (
+                    <Select
+                      value={values[key] ?? ''}
+                      disabled={!can('settings.manage')}
+                      onChange={(e) => setValues((s) => ({ ...s, [key]: e.target.value }))}
+                      options={options}
+                    />
+                  ) : (
+                    <Input
+                      type={type}
+                      value={values[key] ?? ''}
+                      disabled={!can('settings.manage')}
+                      onChange={(e) => setValues((s) => ({ ...s, [key]: e.target.value }))}
+                    />
+                  )}
                 </Field>
               ))}
             </div>

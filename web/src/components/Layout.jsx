@@ -291,7 +291,7 @@ function CommandPalette({ open, onClose }) {
   );
 }
 
-function Sidebar({ open, onClose, collapsed, theme }) {
+function Sidebar({ open, onClose, collapsed, onToggleCollapsed, theme }) {
   const access = useAuth();
   const { branding } = access;
   const groups = useMemo(() => visibleNav(access), [access]);
@@ -303,34 +303,35 @@ function Sidebar({ open, onClose, collapsed, theme }) {
         className={`group/side fixed inset-y-0 left-0 z-40 flex flex-col border-r transition-[transform,width] duration-300 lg:translate-x-0
           ${collapsed ? 'w-[76px]' : 'w-[272px]'}
           border-ink-200 bg-white
-          dark:border-white/[0.06] dark:bg-transparent
+          dark:border-white/[0.07] dark:bg-ink-950
           ${open ? 'translate-x-0' : '-translate-x-full'}`}
       >
-        {/* The painted ground only exists in dark mode; in light mode the
-            sidebar is a plain white panel, like the rest of the page. */}
-        <div
-          className="pointer-events-none absolute inset-0 hidden dark:block"
-          style={{ background: 'linear-gradient(180deg, #0d2a6b 0%, #071b47 38%, #030d25 100%)' }}
-          aria-hidden
-        />
-        <div
-          className="pointer-events-none absolute inset-0 hidden opacity-60 dark:block"
-          style={{ background: 'radial-gradient(18rem 14rem at 0% 0%, rgba(53,181,220,0.18), transparent 70%)' }}
-          aria-hidden
-        />
 
-        <div className={`relative flex h-16 shrink-0 items-center gap-2 ${collapsed ? 'justify-center px-2' : 'justify-between px-5'}`}>
+        <div className={`relative flex h-16 shrink-0 items-center gap-2 border-b border-ink-200/70 dark:border-white/[0.06] ${collapsed ? 'justify-center px-2' : 'justify-between px-5'}`}>
           <Link to="/dashboard" className={collapsed ? 'grid place-items-center' : ''} title="Dashboard">
             <Logo branding={branding} compact={collapsed} theme={theme} />
           </Link>
-          <button
-            type="button"
-            className="rounded-lg p-1.5 text-ink-400 hover:bg-ink-100 hover:text-ink-700 dark:text-white/60 dark:hover:bg-white/10 dark:hover:text-white lg:hidden"
-            onClick={onClose}
-            aria-label="Close menu"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-1">
+            {!collapsed && (
+              <button
+                type="button"
+                className="hidden rounded-lg p-1.5 text-ink-400 transition hover:bg-ink-100 hover:text-ink-700 dark:text-white/50 dark:hover:bg-white/10 dark:hover:text-white lg:inline-flex"
+                onClick={onToggleCollapsed}
+                title="Minimise the menu"
+                aria-label="Minimise the menu"
+              >
+                <PanelLeftClose className="h-[18px] w-[18px]" />
+              </button>
+            )}
+            <button
+              type="button"
+              className="rounded-lg p-1.5 text-ink-400 hover:bg-ink-100 hover:text-ink-700 dark:text-white/60 dark:hover:bg-white/10 dark:hover:text-white lg:hidden"
+              onClick={onClose}
+              aria-label="Close menu"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         <nav className={`relative flex-1 overflow-y-auto pb-6 pt-2 [scrollbar-width:thin] ${collapsed ? 'px-2' : 'px-3'}`}>
@@ -339,7 +340,7 @@ function Sidebar({ open, onClose, collapsed, theme }) {
               {collapsed ? (
                 <div className="mx-auto mb-2 h-px w-8 bg-ink-200 dark:bg-white/10" aria-hidden />
               ) : (
-                <p className="px-3 pb-2 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-400 dark:text-white/35">
+                <p className="px-3 pb-2 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-400 dark:text-ink-500">
                   {group.section}
                 </p>
               )}
@@ -356,22 +357,22 @@ function Sidebar({ open, onClose, collapsed, theme }) {
                         className={({ isActive }) => `group relative flex items-center rounded-xl text-[13.5px] transition
                           ${collapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2'}
                           ${isActive
-                          ? 'bg-brand-50 font-medium text-brand-700 dark:bg-white/[0.11] dark:text-white dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
-                          : 'text-ink-600 hover:bg-ink-100 hover:text-ink-900 dark:text-white/65 dark:hover:bg-white/[0.06] dark:hover:text-white'}`}
+                          ? 'bg-brand-50 font-medium text-brand-700 dark:bg-white/[0.08] dark:text-white'
+                          : 'text-ink-600 hover:bg-ink-100 hover:text-ink-900 dark:text-ink-300 dark:hover:bg-white/[0.05] dark:hover:text-white'}`}
                       >
                         {({ isActive }) => (
                           <>
                             {isActive && (
                               <span
-                                className={`absolute top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-brand-600 dark:bg-cyanstar-400 ${collapsed ? '-left-2' : '-left-3'}`}
+                                className={`absolute top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-brand-600 dark:bg-brand-400 ${collapsed ? '-left-2' : '-left-3'}`}
                                 aria-hidden
                               />
                             )}
                             <Icon
                               className={`h-[18px] w-[18px] shrink-0 ${
                                 isActive
-                                  ? 'text-brand-600 dark:text-cyanstar-400'
-                                  : 'text-ink-400 group-hover:text-ink-700 dark:text-white/50 dark:group-hover:text-white/80'
+                                  ? 'text-brand-600 dark:text-brand-300'
+                                  : 'text-ink-400 group-hover:text-ink-700 dark:text-ink-500 dark:group-hover:text-ink-200'
                               }`}
                               strokeWidth={1.8}
                             />
@@ -394,7 +395,7 @@ function Sidebar({ open, onClose, collapsed, theme }) {
         </nav>
 
         {!collapsed && (
-          <div className="relative shrink-0 border-t border-ink-200 px-5 py-3.5 text-[11px] text-ink-400 dark:border-white/[0.06] dark:text-white/35">
+          <div className="relative shrink-0 border-t border-ink-200 px-5 py-3.5 text-[11px] text-ink-400 dark:border-white/[0.06] dark:text-ink-500">
             Astra College OS · by Astra Cloud
           </div>
         )}
@@ -437,11 +438,18 @@ export default function Layout() {
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         collapsed={collapsed}
+        onToggleCollapsed={() => setCollapsed(!collapsed)}
         theme={theme}
       />
 
       <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-ink-200/70 bg-white/75 px-3 backdrop-blur-xl dark:border-white/[0.06] dark:bg-ink-950/70 sm:px-6">
-        <button type="button" className="btn-icon lg:hidden" onClick={() => setSidebarOpen(true)} aria-label="Open menu">
+        <button
+          type="button"
+          className="btn-icon lg:hidden"
+          onClick={() => setSidebarOpen(true)}
+          aria-label="Open menu"
+          title="Menu"
+        >
           <Menu />
         </button>
         <button
@@ -452,7 +460,7 @@ export default function Layout() {
           aria-label={collapsed ? 'Show the full menu' : 'Minimise the menu'}
           aria-expanded={!collapsed}
         >
-          {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+          <Menu />
         </button>
 
         <button

@@ -1,6 +1,7 @@
 import {
   createContext, useContext, useState, useCallback, useEffect, useRef,
 } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CircleCheck, CircleAlert, Info, X, Inbox, TriangleAlert, Loader2, Search, ChevronLeft, ChevronRight,
 } from 'lucide-react';
@@ -313,8 +314,13 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }) {
 
   const sizes = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl' };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
+  // Rendered into <body>, not where it was written. A `fixed` element is
+  // positioned against the nearest ancestor that has a transform, filter or
+  // containment - and an animated page wrapper leaves an identity transform
+  // behind - which is what made dialogs open off-screen down the page.
+  return createPortal(
+    (
+    <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto p-0 sm:items-center sm:p-4">
       <div className="absolute inset-0 bg-ink-950/50 backdrop-blur-sm animate-fade-in" onClick={onClose} aria-hidden />
       <div
         role="dialog"
@@ -336,6 +342,8 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }) {
         )}
       </div>
     </div>
+    ),
+    document.body,
   );
 }
 
