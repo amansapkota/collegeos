@@ -36,6 +36,9 @@ const FIELDS = {
 };
 
 const DEFAULTS = {
+  size: 'cr80',
+  custom_size: null,
+  background: { front: null, back: null },
   two_sided: true,
   accent: '#002267',
   show_photo: true,
@@ -105,6 +108,10 @@ function linesFor(card, keys) {
 // The college's chosen template, with the defaults filled in for anything it
 // has not set.
 async function load(settings) {
+  // Required here rather than at the top: cardLayout reads this module's
+  // field catalogue, so importing it up there would be circular.
+  // eslint-disable-next-line global-require
+  const layout = require('./cardLayout');
   const get = async (key, fallback) => {
     const v = await settings.get(`idcard.${key}`, null);
     return v === null || v === undefined || v === '' ? fallback : v;
@@ -114,21 +121,44 @@ async function load(settings) {
     if (Array.isArray(v)) return v.filter((k) => typeof k === 'string');
     return fallback;
   };
+  const front = {
+    student: await list('front_fields_student', DEFAULTS.front_fields.student),
+    staff: await list('front_fields_staff', DEFAULTS.front_fields.staff),
+  };
+  const back = {
+    student: await list('back_fields_student', DEFAULTS.back_fields.student),
+    staff: await list('back_fields_staff', DEFAULTS.back_fields.staff),
+  };
+  const cardSize = layout.size(await get('size', DEFAULTS.size), await get('custom_size', null));
+
+  // A saved layout wins; without one, a starting layout is built from the
+  // chosen fields, so a college that never opens the canvas still gets a
+  // sensible card and an upgrade changes nothing they can see.
+  const layoutFor = async (side, type) => {
+    const saved = layout.sanitise(await get(`layout_${side}_${type}`, null), type);
+    if (saved && saved.length) return saved;
+    return layout.defaultLayout(side, type, (side === 'front' ? front : back)[type], cardSize);
+  };
+
   return {
+    size: cardSize,
+    sizes: layout.SIZES,
+    background: {
+      front: await get('bg_front', null),
+      back: await get('bg_back', null),
+    },
+    layout: {
+      front: { student: await layoutFor('front', 'student'), staff: await layoutFor('front', 'staff') },
+      back: { student: await layoutFor('back', 'student'), staff: await layoutFor('back', 'staff') },
+    },
     two_sided: (await get('two_sided', DEFAULTS.two_sided)) !== false,
     accent: await get('accent', DEFAULTS.accent),
     show_photo: (await get('show_photo', DEFAULTS.show_photo)) !== false,
     show_qr: (await get('show_qr', DEFAULTS.show_qr)) !== false,
     signatory: await get('signatory', DEFAULTS.signatory),
     back_note: await get('back_note', DEFAULTS.back_note),
-    front_fields: {
-      student: await list('front_fields_student', DEFAULTS.front_fields.student),
-      staff: await list('front_fields_staff', DEFAULTS.front_fields.staff),
-    },
-    back_fields: {
-      student: await list('back_fields_student', DEFAULTS.back_fields.student),
-      staff: await list('back_fields_staff', DEFAULTS.back_fields.staff),
-    },
+    front_fields: front,
+    back_fields: back,
   };
 }
 

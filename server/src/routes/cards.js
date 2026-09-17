@@ -5,10 +5,11 @@ const db = require('../config/db');
 const cards = require('../services/cards');
 const qr = require('../services/qr');
 const template = require('../services/cardTemplate');
+const layout = require('../services/cardLayout');
 const ai = require('../services/ai');
 const fs = require('fs');
 const { z } = require('zod');
-const { makeUploader, IMAGE_TYPES } = require('../middleware/upload');
+const { makeUploader, relPath, IMAGE_TYPES } = require('../middleware/upload');
 const settings = require('../services/settings');
 const { can } = require('../middleware/rbac');
 const { audit } = require('../middleware/audit');
@@ -279,6 +280,8 @@ router.get('/template', can('idcards.view'), asyncHandler(async (req, res) => {
   res.json({
     fields: template.FIELDS,
     defaults: template.DEFAULTS,
+    sizes: Object.values(layout.SIZES),
+    blockTypes: layout.BLOCK_TYPES,
     template: await template.load(settings),
   });
 }));
@@ -318,6 +321,33 @@ router.put('/template', can('idcards.manage'), asyncHandler(async (req, res) => 
     const back = keys(body.back_fields && body.back_fields[type], type, 'back');
     if (front) updates[`idcard.front_fields_${type}`] = front;
     if (back) updates[`idcard.back_fields_${type}`] = back;
+  }
+
+  if (body.size !== undefined) {
+    const key = String(body.size);
+    if (key !== 'custom' && !layout.SIZES[key]) throw ApiError.unprocessable('That card size is not one we can print');
+    updates['idcard.size'] = key;
+    if (key === 'custom') {
+      const w = Number(body.custom_size && body.custom_size.w);
+      const h = Number(body.custom_size && body.custom_size.h);
+      if (!(w >= 40 && w <= 150 && h >= 40 && h <= 150)) {
+        throw ApiError.unprocessable('A custom card must be between 40 mm and 150 mm on each side');
+      }
+      updates['idcard.custom_size'] = { w, h };
+    }
+  }
+
+  // The canvas sends whole layouts. They are filtered before they are stored,
+  // so nothing that cannot be drawn can be saved.
+  for (const side of ['front', 'back']) {
+    for (const type of ['student', 'staff']) {
+      const incoming = body.layout && body.layout[side] && body.layout[side][type];
+      if (incoming === undefined) continue;
+      const clean = layout.sanitise(incoming, type);
+      if (!clean) throw ApiError.unprocessable('That layout could not be read');
+      if (!clean.length) throw ApiError.unprocessable('A card needs at least one thing on it');
+      updates[`idcard.layout_${side}_${type}`] = clean;
+    }
   }
 
   if (!Object.keys(updates).length) throw ApiError.badRequest('Nothing to save');
@@ -375,6 +405,28 @@ router.put('/:id/details', can('idcards.manage'), asyncHandler(async (req, res) 
   const updated = await cards.getById(card.id);
   const tpl = await template.load(settings);
   res.json({ ok: true, card: cardView(updated, tpl) });
+}));
+
+// Artwork for the back of a card, or the front. Colleges that already have a
+// designed card can put the design itself here and position the details over
+// it, which is closer to how a card is really made than rebuilding it block
+// by block.
+const cardBgUpload = makeUploader('cardbg', { allow: IMAGE_TYPES, maxMb: 6 });
+
+router.post('/template/background', can('idcards.manage'), cardBgUpload.single('file'), asyncHandler(async (req, res) => {
+  if (!req.file) throw ApiError.unprocessable('Choose an image');
+  const side = V.enum_(req.body.side, ['front', 'back'], { field: 'Side', fallback: 'front' }) || 'front';
+  const rel = relPath(req.file);
+  await settings.set(`idcard.bg_${side}`, rel);
+  await audit(req, 'idcard.background', 'settings', null, { side });
+  res.json({ ok: true, side, path: rel, template: await template.load(settings) });
+}));
+
+router.delete('/template/background/:side', can('idcards.manage'), asyncHandler(async (req, res) => {
+  const side = V.enum_(req.params.side, ['front', 'back'], { field: 'Side', required: true });
+  await settings.set(`idcard.bg_${side}`, null);
+  await audit(req, 'idcard.background_removed', 'settings', null, { side });
+  res.json({ ok: true, template: await template.load(settings) });
 }));
 
 // Read a college's existing card and propose a matching design.
