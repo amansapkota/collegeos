@@ -282,6 +282,42 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .sms-from { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--green); }
 .sms-from .ic { width: 13px; height: 13px; }
 
+/* Tap to attend -------------------------------------------------------------- */
+.section-tap { background: linear-gradient(180deg, var(--bg), #05112b 55%, var(--bg)); border-block: 1px solid var(--line); }
+.tap-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: stretch; }
+.tap-card {
+  display: flex; flex-direction: column; overflow: hidden;
+  border-radius: var(--radius); border: 1px solid var(--line);
+  background: linear-gradient(160deg, rgba(47,123,255,.12), rgba(255,255,255,.03));
+  transition: border-color .3s, transform .35s var(--ease);
+}
+.tap-card:hover { border-color: var(--line-2); transform: translateY(-3px); }
+.tap-shot { margin: 0; padding: 18px 18px 0; }
+.tap-shot img { width: 100%; border-radius: 14px 14px 0 0; border: 1px solid var(--line-2); border-bottom: 0; display: block; }
+.tap-body { padding: 22px 26px 26px; }
+.tap-body h3 { margin-top: 16px; font-size: 20px; font-weight: 650; }
+.tap-body p { margin-top: 8px; color: var(--muted); font-size: 15px; }
+.tap-side { display: grid; gap: 18px; align-content: start; }
+.tap-mini {
+  padding: 24px; border-radius: var(--radius); border: 1px solid var(--line);
+  background: var(--panel); transition: border-color .3s, background .3s, transform .35s var(--ease);
+}
+.tap-mini:hover { border-color: var(--line-2); background: var(--panel-2); transform: translateY(-2px); }
+.tap-mini h3 { margin-top: 14px; font-size: 16.5px; font-weight: 600; }
+.tap-mini p { margin-top: 6px; color: var(--muted); font-size: 14.5px; }
+.tap-strip { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
+.tap-note { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 22px; color: var(--muted); font-size: 14.5px; }
+.tap-note .ic { color: var(--cyan); width: 17px; height: 17px; }
+
+@media (max-width: 1080px) {
+  .tap-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  .tap-strip { grid-template-columns: 1fr; }
+  .tap-body { padding: 20px; }
+  .tap-shot { padding: 14px 14px 0; }
+}
+
 /* Security ------------------------------------------------------------------ */
 .sec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .sec { padding: 24px; border-radius: 18px; border: 1px solid var(--line); background: var(--panel); }

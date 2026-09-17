@@ -64,6 +64,8 @@
           "Student, teacher, parent and administration portals",
           "Learning management: notes, assignments, online quizzes, question bank",
           "Attendance registers with SMS alerts to parents",
+          "Tap-to-attend student and staff ID cards with door check-in devices",
+          "Live check-in board, and staff clock in and out",
           "Exams, marks entry, GPA, rank and PDF transcripts",
           "Fee invoices with eSewa and Khalti online payment and PDF receipts",
           "HR, leave and payroll with payslips",
@@ -104,6 +106,16 @@
           },
           {
             "@type": "Question",
+            "name": "How does ID card attendance work?",
+            "acceptedAnswer": { "@type": "Answer", "text": "You print ID cards from the student records already in the system. A student taps their card at a registered device and is marked present for the class timetabled at that moment, provided they are enrolled in it. The code on the card is a random token rather than the admission number, so a photographed card is worthless on its own, and a lost card can be revoked without affecting anyone else. Staff tap the same way to clock in and out." }
+          },
+          {
+            "@type": "Question",
+            "name": "Do we need special hardware for card attendance?",
+            "acceptedAnswer": { "@type": "Answer", "text": "No. Any tablet, phone or spare laptop with a browser works as a check-in point, and an inexpensive USB barcode scanner is the most reliable reader. Plastic NFC cards can be linked instead if your college already uses them." }
+          },
+          {
+            "@type": "Question",
             "name": "Is our data secure?",
             "acceptedAnswer": { "@type": "Answer", "text": "Every screen and API call is checked against role-based permissions, sessions use short-lived tokens with rotating refresh tokens, connections are encrypted, and sensitive actions are written to an audit log." }
           }
@@ -127,6 +139,7 @@
       <nav class="nav-links" aria-label="Primary">
         <a href="#platform">Platform</a>
         <a href="#portals">Portals</a>
+        <a href="#attendance">Attendance</a>
         <a href="#ai">AI</a>
         <a href="#payments">Payments</a>
         <a href="#security">Security</a>
@@ -175,9 +188,9 @@
             <a href="#platform" class="btn btn-glass btn-lg"><i data-icon="play-circle"></i> See the platform</a>
           </div>
           <ul class="hero-points reveal" style="--d:320ms">
+            <li><i data-icon="circle-check"></i> Tap-to-attend ID cards</li>
             <li><i data-icon="circle-check"></i> eSewa &amp; Khalti payments</li>
             <li><i data-icon="circle-check"></i> SMS alerts to parents</li>
-            <li><i data-icon="circle-check"></i> Works on any phone</li>
           </ul>
         </div>
 
@@ -248,7 +261,7 @@
           <article class="module reveal">
             <span class="m-icon"><i data-icon="clipboard-check"></i></span>
             <h3>Attendance</h3>
-            <p>Take a register in seconds, flag students below the required percentage and alert parents by SMS.</p>
+            <p>Take a register in seconds, let students tap an ID card at the door, flag anyone below the required percentage and alert parents by SMS.</p>
           </article>
           <article class="module reveal" style="--d:60ms">
             <span class="m-icon"><i data-icon="award"></i></span>
@@ -329,10 +342,10 @@
                 <li><i data-icon="check"></i> Today's timetable, notices and upcoming deadlines</li>
                 <li><i data-icon="check"></i> Notes, assignments and online quizzes</li>
                 <li><i data-icon="check"></i> Attendance percentage, results and transcript</li>
-                <li><i data-icon="check"></i> Pay fees online and download receipts</li>
+                <li><i data-icon="check"></i> See what is owed, pay online and download receipts</li>
               </ul>
             </div>
-            <figure class="shot"><img src="/site/shots/student-dashboard.webp" loading="lazy" width="1440" height="900" alt="Student dashboard" /></figure>
+            <figure class="shot"><img src="/site/shots/student-fees.webp" loading="lazy" width="1440" height="900" alt="Student fees and payment screen" /></figure>
           </div>
 
           <div class="tab-panel" role="tabpanel" id="panel-guardian" aria-labelledby="tab-guardian" hidden>
@@ -348,6 +361,52 @@
             <figure class="shot"><img src="/site/shots/guardian-dashboard.webp" loading="lazy" width="1440" height="900" alt="Parent portal dashboard" /></figure>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- Tap to attend -------------------------------------------------------->
+    <section class="section section-tap" id="attendance">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker">Tap to attend</p>
+          <h2>Students tap a card. The register fills itself.</h2>
+          <p>Print ID cards from the records you already hold. A tablet at the door reads them, and attendance is marked against whichever class is actually running at that moment.</p>
+        </div>
+
+        <div class="tap-grid">
+          <article class="tap-card reveal">
+            <figure class="tap-shot"><img src="/site/shots/kiosk.webp" loading="lazy" width="1100" height="780" alt="Check-in screen confirming a student has been marked present" /></figure>
+            <div class="tap-body">
+              <span class="m-icon"><i data-icon="scan-line"></i></span>
+              <h3>A door device, not a queue</h3>
+              <p>An inexpensive USB barcode scanner works out of the box, and so does a tablet camera. The screen shows the student&rsquo;s name and the class they have just been marked into.</p>
+            </div>
+          </article>
+
+          <div class="tap-side">
+            <article class="tap-mini reveal">
+              <span class="m-icon"><i data-icon="id-card"></i></span>
+              <h3>Cards you print yourself</h3>
+              <p>Bank-card size for a card printer, or ten to an A4 sheet with cut marks if you only have an ordinary one. Staff cards come off the same press.</p>
+            </article>
+            <article class="tap-mini reveal" style="--d:80ms">
+              <span class="m-icon"><i data-icon="shield-check"></i></span>
+              <h3>A photographed card is useless</h3>
+              <p>The code is a random token, not the admission number. It counts only from a registered device, only for a class timetabled right then, and a lost card is revoked on its own.</p>
+            </article>
+            <article class="tap-mini reveal" style="--d:160ms">
+              <span class="m-icon"><i data-icon="clock"></i></span>
+              <h3>Staff clock in with the same card</h3>
+              <p>First tap in, last tap out, straight onto the payroll sheet. No separate biometric machine to buy or maintain.</p>
+            </article>
+          </div>
+        </div>
+
+        <div class="tap-strip reveal">
+          <figure class="shot"><img src="/site/shots/id-cards.webp" loading="lazy" width="1440" height="900" alt="Issuing and printing student ID cards" /></figure>
+          <figure class="shot"><img src="/site/shots/live-board.webp" loading="lazy" width="1440" height="900" alt="Live board of today's check-ins" /></figure>
+        </div>
+        <p class="tap-note reveal"><i data-icon="activity"></i> A live board shows every tap across the college as it happens, and who is still on site.</p>
       </div>
     </section>
 
@@ -533,6 +592,14 @@ printf("%d", *p); // 20</pre>
             <p>AI helps students study from class notes, helps teachers draft quiz questions and helps staff summarise progress and reports. Only roles you allow can use it, a daily limit per person can be set, usage is logged, and it can be turned off entirely in settings.</p>
           </details>
           <details>
+            <summary>How does ID card attendance work?<i data-icon="plus"></i></summary>
+            <p>You print ID cards from the student records already in the system. A student taps their card at a registered device and is marked present for the class timetabled at that moment, provided they are enrolled in it. The code on the card is a random token rather than the admission number, so a photographed card is worthless on its own, and a lost card can be revoked without affecting anyone else. Staff tap the same way to clock in and out.</p>
+          </details>
+          <details>
+            <summary>Do we need special hardware for it?<i data-icon="plus"></i></summary>
+            <p>No. Any tablet, phone or spare laptop with a browser works as a check-in point, and an inexpensive USB barcode scanner is the most reliable reader. Plastic NFC cards can be linked instead if your college already uses them.</p>
+          </details>
+          <details>
             <summary>Is our data secure?<i data-icon="plus"></i></summary>
             <p>Every screen and API call is checked against role-based permissions, sessions use short-lived tokens with rotating refresh tokens, connections are encrypted, and sensitive actions are written to an audit log.</p>
           </details>
@@ -590,7 +657,7 @@ printf("%d", *p); // 20</pre>
         <p>Astra College OS is a college ERP and learning platform by Astra Cloud.</p>
       </div>
       <nav class="footer-links" aria-label="Footer">
-        <div><h4>Product</h4><a href="#platform">Platform</a><a href="#portals">Portals</a><a href="#ai">AI</a><a href="#payments">Payments</a></div>
+        <div><h4>Product</h4><a href="#platform">Platform</a><a href="#portals">Portals</a><a href="#attendance">Attendance</a><a href="#ai">AI</a><a href="#payments">Payments</a></div>
         <div><h4>Company</h4><a href="#security">Security</a><a href="#faq">FAQ</a><a href="#demo">Book a demo</a><a href="mailto:mail@astracloud.host">Contact</a></div>
         <div><h4>Access</h4><a href="/login">Sign in</a><a href="/login">Forgot password</a></div>
       </nav>

@@ -9,10 +9,10 @@ import {
 import { fmtDate, fmtDateTime, fmtMoney, todayISO } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
 import { useWard } from '../context/WardContext';
-import { PayOnlineButton, usePaymentOutcome } from '../components/PayOnline';
+import { PayOnlineButton, PaymentUnavailable, usePaymentOutcome } from '../components/PayOnline';
 
 import {
-  ChevronLeft, CircleCheck, CreditCard, Plus, Receipt, Tags, X,
+  ChevronLeft, CircleCheck, CreditCard, Plus, Receipt, Tags, Wallet, X,
 } from 'lucide-react';
 
 const opts = (rows) => (rows || []).map((r) => ({ value: r.id, label: r.name }));
@@ -129,9 +129,24 @@ export function Invoices() {
                   render: (r) => fmtMoney(r.balance),
                 },
                 { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
+                {
+                  key: '_pay',
+                  header: '',
+                  className: 'text-right',
+                  // Paying from the list, without opening the invoice first.
+                  render: (r) => <PayOnlineButton invoice={r} className="btn-primary btn-sm" compact />,
+                },
               ]}
               rows={list.rows}
-              empty={<EmptyState icon={Receipt} title="No invoices" message={isOwner ? 'Nothing has been billed to you.' : 'Issue an invoice, or bill a whole batch at once.'} />}
+              empty={(
+                <EmptyState
+                  icon={Receipt}
+                  title="No invoices"
+                  message={isOwner
+                    ? 'The college has not billed you for anything yet. Invoices appear here as soon as they are issued.'
+                    : 'Issue an invoice, or bill a whole batch at once.'}
+                />
+              )}
             />
             <Pagination page={list.page} limit={list.limit} total={list.total} onPage={list.setPage} />
           </>
@@ -514,6 +529,93 @@ function PaymentModal({ open, onClose, onDone, invoice }) {
 // Payments
 // =========================================================================
 
+// What a student or guardian actually comes to this screen for: what is owed
+// and a way to pay it. Receipts are the history underneath, not the point.
+function FeesDue() {
+  const { wardQuery, wardId } = useWard();
+  const invoices = useFetch('/finance/invoices', { ...wardQuery, limit: 100 }, [wardId]);
+  const { data: cfg } = useFetch('/pay/config');
+  usePaymentOutcome(() => invoices.refetch());
+
+  if (invoices.loading) return <Loading rows={3} />;
+  if (invoices.error) return <ErrorState error={invoices.error} onRetry={invoices.refetch} />;
+
+  const rows = (invoices.data && invoices.data.data) || [];
+  const totals = (invoices.data && invoices.data.totals) || { billed: 0, collected: 0, outstanding: 0 };
+  const due = rows.filter((r) => Number(r.balance) > 0 && !['cancelled', 'draft'].includes(r.status));
+  const online = cfg && (cfg.esewa || cfg.khalti);
+
+  return (
+    <>
+      <div className="stagger mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Stat label="Billed to date" value={fmtMoney(totals.billed)} icon={Receipt} countUp={false} />
+        <Stat label="Paid" value={fmtMoney(totals.collected)} tone="good" icon={CircleCheck} countUp={false} />
+        <Stat
+          label="Outstanding"
+          value={fmtMoney(totals.outstanding)}
+          tone={Number(totals.outstanding) > 0 ? 'warn' : 'good'}
+          icon={Wallet}
+          countUp={false}
+        />
+      </div>
+
+      <Card
+        className="mb-5"
+        title="Fees due"
+        icon={Wallet}
+        subtitle={due.length ? 'Pay the whole balance or part of it.' : undefined}
+        bodyClass={due.length ? '' : 'card-pad'}
+      >
+        {rows.length === 0 ? (
+          <EmptyState
+            icon={Receipt}
+            title="No fee invoices yet"
+            message="The college has not billed you for anything so far. Invoices appear here as soon as they are issued."
+          />
+        ) : due.length === 0 ? (
+          <EmptyState
+            icon={CircleCheck}
+            title="Nothing outstanding"
+            message="Every invoice issued to you has been paid in full."
+          />
+        ) : (
+          <ul className="divide-y divide-ink-100 dark:divide-white/[0.06]">
+            {due.map((inv) => (
+              <li key={inv.id} className="flex flex-wrap items-center gap-4 px-4 py-4 sm:px-5">
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-2">
+                    <Link to={`/finance/invoices/${inv.id}`} className="font-medium text-ink-900 hover:underline dark:text-white">
+                      {inv.title || inv.term_name || 'College fees'}
+                    </Link>
+                    <StatusBadge status={inv.status} />
+                  </p>
+                  <p className="mt-0.5 text-xs text-ink-500">
+                    {inv.invoice_no}
+                    {inv.due_date && <> · due {fmtDate(inv.due_date)}</>}
+                    {Number(inv.paid) > 0 && <> · {fmtMoney(inv.paid)} already paid</>}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-lg font-semibold tabular-nums text-ink-900 dark:text-white">{fmtMoney(inv.balance)}</p>
+                  <p className="text-[11px] text-ink-500">to pay</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <a className="btn-secondary btn-sm" href={api.docUrl('invoice', inv.id)} target="_blank" rel="noreferrer">Invoice</a>
+                  <PayOnlineButton invoice={inv} className="btn-primary btn-sm" />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      {due.length > 0 && !online && (
+        <div className="mb-5"><PaymentUnavailable /></div>
+      )}
+    </>
+  );
+}
+
 export function Payments() {
   const { can, hasRole } = useAuth();
   const toast = useToast();
@@ -525,8 +627,9 @@ export function Payments() {
   return (
     <>
       <PageHeader
-        title="Payments"
-        subtitle={isOwner ? 'Receipts for the fees you have paid.' : 'Every receipt issued, with the collection total for the current filter.'}
+        title={isOwner ? 'Fees & payments' : 'Payments'}
+        icon={CreditCard}
+        subtitle={isOwner ? 'What you owe, how to pay it, and every receipt.' : 'Every receipt issued, with the collection total for the current filter.'}
         actions={can('payments.manage') && (
           <button type="button" className="btn-primary" onClick={() => setPaying(true)}>
             <Plus /> Record payment
@@ -534,13 +637,15 @@ export function Payments() {
         )}
       />
 
+      {isOwner && <FeesDue />}
+
       {!isOwner && list.data && (
         <div className="mb-4">
-          <Stat label="Collected (current filter)" value={fmtMoney(list.data.collected)} tone="good" />
+          <Stat label="Collected (current filter)" value={fmtMoney(list.data.collected)} tone="good" countUp={false} />
         </div>
       )}
 
-      <Card bodyClass="">
+      <Card title={isOwner ? 'Receipts' : undefined} icon={isOwner ? Receipt : undefined} bodyClass="">
         <div className="flex flex-wrap items-center gap-2 border-b border-ink-200 px-4 py-3 dark:border-ink-800 sm:px-5">
           <SearchInput value={list.q} onChange={list.setQ} placeholder="Receipt, student or reference…" className="w-full sm:w-64" />
           <Select value={list.filters.method || ''} onChange={(e) => list.setFilter('method', e.target.value)}
@@ -596,7 +701,13 @@ export function Payments() {
                 }] : []),
               ]}
               rows={list.rows}
-              empty={<EmptyState icon={CreditCard} title="No payments recorded" />}
+              empty={(
+                <EmptyState
+                  icon={CreditCard}
+                  title="No payments yet"
+                  message={isOwner ? 'Receipts appear here once a payment has been made.' : 'Receipts appear here as payments are recorded.'}
+                />
+              )}
             />
             <Pagination page={list.page} limit={list.limit} total={list.total} onPage={list.setPage} />
           </>
