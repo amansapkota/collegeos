@@ -135,7 +135,7 @@ router.get('/idcards.pdf', asyncHandler(async (req, res) => {
 
   const rows = await db.query(
     `${cards.CARD_SELECT} WHERE c.status = 'active' AND ${filters.join(' AND ')}
-      ORDER BY u.full_name LIMIT 200`, params,
+      ORDER BY full_name LIMIT 200`, params,
   );
   if (!rows.length) throw ApiError.notFound('No issued cards match that selection');
   for (const r of rows) r.payload = cards.payloadFor(r.uid);

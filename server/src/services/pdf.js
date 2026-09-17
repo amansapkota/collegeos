@@ -65,8 +65,25 @@ function amountInWords(amount) {
 
 // --- Page furniture ---------------------------------------------------------
 
+// The college's uploaded logo wins over the bundled one. `own` is what tells
+// the ID card whether it can be drawn straight onto the dark band (our own
+// knockout logo) or needs a white chip behind it (anyone else's).
+async function brandLogo() {
+  const rel = await settings.get('institution.logo_file', null);
+  if (rel) {
+    const full = path.resolve(env.uploads.dir, String(rel));
+    const root = path.resolve(env.uploads.dir);
+    if ((full === root || full.startsWith(root + path.sep)) && fs.existsSync(full)) {
+      return { path: full, own: false };
+    }
+  }
+  if (fs.existsSync(LOGO)) return { path: LOGO, own: true };
+  return { path: null, own: true };
+}
+
 async function brand() {
   return {
+    logo: await brandLogo(),
     name: await settings.get('institution.name', 'Astra College'),
     address: await settings.get('institution.address', ''),
     phone: await settings.get('institution.phone', ''),
@@ -86,8 +103,9 @@ function start(res, filename, title) {
 
 function header(doc, b, docTitle, meta) {
   const top = MARGIN;
-  if (fs.existsSync(LOGO)) {
-    doc.image(LOGO, MARGIN, top, { fit: [150, 36] });
+  const logo = (b.logo && b.logo.path) || (fs.existsSync(LOGO) ? LOGO : null);
+  if (logo) {
+    try { doc.image(logo, MARGIN, top, { fit: [150, 36] }); } catch (e) { /* unreadable image */ }
   }
   doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(15)
     .text(b.name, MARGIN + 170, top, { width: doc.page.width - MARGIN * 2 - 170, align: 'right' });
@@ -419,15 +437,21 @@ function drawCard(doc, c, b, x, y) {
   doc.rect(x, y, CARD_W, bandH + 8).fill(band);
   doc.restore();
 
-  const bandLogo = fs.existsSync(LOGO_DARK) ? LOGO_DARK : null;
-  if (bandLogo) {
-    try { doc.image(bandLogo, x + pad, y + 11, { fit: [54, 13] }); } catch (e) { /* skip */ }
+  // Our own logo has a knockout version made for a dark band. A college's
+  // uploaded logo has not, so it sits on a white chip where any colours work.
+  const ownBrand = !b.logo || b.logo.own;
+  if (ownBrand && fs.existsSync(LOGO_DARK)) {
+    try { doc.image(LOGO_DARK, x + pad, y + 11, { fit: [54, 13] }); } catch (e) { /* skip */ }
+  } else if (b.logo && b.logo.path) {
+    doc.save().roundedRect(x + pad - 3, y + 7, 60, 21, 4).fill('#ffffff').restore();
+    try { doc.image(b.logo.path, x + pad, y + 10, { fit: [54, 15] }); } catch (e) { /* skip */ }
   }
   doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(8)
     .text(String(b.name || '').toUpperCase(), x + pad + 60, y + 10,
       { width: CARD_W - pad * 2 - 60, align: 'right', lineGap: -1, height: 10, ellipsis: true });
   doc.font('Helvetica').fontSize(5.6).fillColor('#c9dcff')
-    .text('STUDENT IDENTITY CARD', x + pad + 60, y + 21, { width: CARD_W - pad * 2 - 60, align: 'right' });
+    .text(c.holder_type === 'staff' ? 'STAFF IDENTITY CARD' : 'STUDENT IDENTITY CARD',
+      x + pad + 60, y + 21, { width: CARD_W - pad * 2 - 60, align: 'right' });
 
   // Photo.
   const photoW = 46;
@@ -448,11 +472,17 @@ function drawCard(doc, c, b, x, y) {
   doc.fillColor(INK).font('Helvetica-Bold').fontSize(10)
     .text(String(c.full_name || ''), dx, top - 1, { width: dw, height: 13, ellipsis: true, lineGap: -2 });
 
-  const rows = [
-    ['Admission no.', c.admission_no],
-    ['Programme', c.program_code || c.program_name],
-    ['Batch / section', [c.batch_name, c.section_name].filter(Boolean).join(' · ')],
-  ].filter(([, v]) => v);
+  const rows = (c.holder_type === 'staff'
+    ? [
+      ['Employee no.', c.employee_id],
+      ['Designation', c.designation],
+      ['Department', c.department_name],
+    ]
+    : [
+      ['Admission no.', c.admission_no],
+      ['Programme', c.program_code || c.program_name],
+      ['Batch / section', [c.batch_name, c.section_name].filter(Boolean).join(' · ')],
+    ]).filter(([, v]) => v);
   let ry = top + 15;
   for (const [label, value] of rows) {
     doc.font('Helvetica').fontSize(5.4).fillColor(MUTED)
@@ -479,8 +509,12 @@ function drawCard(doc, c, b, x, y) {
   doc.font('Helvetica-Bold').fontSize(6).fillColor(NAVY)
     .text(c.serial, x + pad, fy + 5.4, { width: CARD_W / 2 });
   doc.font('Helvetica').fontSize(6).fillColor(MUTED)
-    .text(c.valid_until ? `Valid until ${date(c.valid_until)}` : 'Valid while enrolled',
-      x + CARD_W / 2 - pad, fy + 5.4, { width: CARD_W / 2, align: 'right' });
+    .text(
+      c.valid_until
+        ? `Valid until ${date(c.valid_until)}`
+        : (c.holder_type === 'staff' ? 'Valid while employed' : 'Valid while enrolled'),
+      x + CARD_W / 2 - pad, fy + 5.4, { width: CARD_W / 2, align: 'right' },
+    );
 
   doc.roundedRect(x, y, CARD_W, CARD_H, 8).lineWidth(0.5).stroke(LINE);
   doc.restore();

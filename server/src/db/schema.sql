@@ -1179,7 +1179,10 @@ CREATE TABLE IF NOT EXISTS demo_requests (
 
 CREATE TABLE IF NOT EXISTS id_cards (
   id          INT AUTO_INCREMENT PRIMARY KEY,
-  student_id  INT NOT NULL,
+  -- Exactly one of these is set: a card belongs to a student or to a staff
+  -- member, and both tap the same readers.
+  student_id  INT NULL,
+  staff_id    INT NULL,
   serial      VARCHAR(40) NOT NULL UNIQUE,   -- printed on the card, human readable
   uid         CHAR(32)    NOT NULL UNIQUE,   -- random, encoded in the QR
   nfc_uid     VARCHAR(64) NULL UNIQUE,       -- optional physical NFC/RFID serial
@@ -1191,8 +1194,10 @@ CREATE TABLE IF NOT EXISTS id_cards (
   revoked_at  DATETIME NULL,
   last_used_at DATETIME NULL,
   CONSTRAINT fk_card_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
+  CONSTRAINT fk_card_staff FOREIGN KEY (staff_id) REFERENCES staff(id) ON DELETE CASCADE,
   CONSTRAINT fk_card_issuer FOREIGN KEY (issued_by) REFERENCES users(id) ON DELETE SET NULL,
-  INDEX idx_card_student (student_id, status)
+  INDEX idx_card_student (student_id, status),
+  INDEX idx_card_staff (staff_id, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS attendance_devices (
@@ -1217,11 +1222,13 @@ CREATE TABLE IF NOT EXISTS attendance_checkins (
   id          BIGINT AUTO_INCREMENT PRIMARY KEY,
   card_id     INT NULL,
   student_id  INT NULL,
+  staff_id    INT NULL,
   device_id   INT NULL,
   scanned_by  INT NULL,                      -- set when a teacher scans instead
   offering_id INT NULL,
   session_id  INT NULL,
-  result      ENUM('present','late','duplicate','no_session','not_enrolled','unknown_card','inactive_card','device_disabled') NOT NULL,
+  result      ENUM('present','late','duplicate','no_session','not_enrolled','unknown_card',
+                   'inactive_card','device_disabled','checked_in','checked_out') NOT NULL,
   source      ENUM('kiosk','teacher','manual') NOT NULL DEFAULT 'kiosk',
   ip          VARCHAR(64) NULL,
   created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

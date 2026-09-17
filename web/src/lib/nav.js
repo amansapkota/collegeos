@@ -8,7 +8,7 @@
 import {
   LayoutDashboard, CalendarClock, CalendarDays, Megaphone, MessagesSquare, UserRound,
   GraduationCap, BookOpen, NotebookPen, ListChecks, ClipboardCheck, TriangleAlert,
-  ClipboardList, PenLine, Award, Database,
+  ClipboardList, PenLine, Award, Database, Activity,
   Users, UserCog, HeartHandshake, IdCard, ScanLine,
   Building2, Target, BookMarked, Blocks, Hourglass, DoorOpen, School,
   Receipt, CreditCard, Tags, TrendingDown, BadgePercent,
@@ -38,6 +38,7 @@ export const NAV = [
       { to: '/quizzes', label: 'Quizzes', icon: ListChecks, perm: ['quizzes.view', 'quizzes.attempt'] },
       { to: '/attendance', label: 'Attendance', icon: ClipboardCheck, perm: ['attendance.view'] },
       { to: '/insights/attendance', label: 'Attendance alerts', icon: TriangleAlert, perm: ['attendance.report'] },
+      { to: '/attendance/live', label: 'Live check-ins', icon: Activity, perm: ['attendance.report'] },
     ],
   },
   {

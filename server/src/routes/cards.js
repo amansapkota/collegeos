@@ -84,23 +84,115 @@ router.get('/', can('idcards.view'), asyncHandler(async (req, res) => {
 // Issue or reissue. Reissuing retires the old card, so a lost card stops
 // opening anything the moment the replacement is printed.
 router.post('/issue', can('idcards.manage'), asyncHandler(async (req, res) => {
-  const ids = Array.isArray(req.body.student_ids) ? req.body.student_ids : [req.body.student_id];
-  const studentIds = ids.map((n) => Number(n)).filter((n) => Number.isInteger(n) && n > 0);
-  if (!studentIds.length) throw ApiError.unprocessable('Choose at least one student');
-  if (studentIds.length > 500) throw ApiError.unprocessable('Issue at most 500 cards at a time');
+  const holderType = V.enum_(req.body.holder_type, ['student', 'staff'], { field: 'Card holder', fallback: 'student' }) || 'student';
+  const raw = Array.isArray(req.body.holder_ids) ? req.body.holder_ids
+    : Array.isArray(req.body.student_ids) ? req.body.student_ids
+      : [req.body.holder_id !== undefined ? req.body.holder_id : req.body.student_id];
+  const holderIds = raw.map((n) => Number(n)).filter((n) => Number.isInteger(n) && n > 0);
+  if (!holderIds.length) throw ApiError.unprocessable('Choose at least one person');
+  if (holderIds.length > 500) throw ApiError.unprocessable('Issue at most 500 cards at a time');
   const validUntil = req.body.valid_until ? V.date(req.body.valid_until, { field: 'Valid until' }) : null;
 
   const issued = [];
   const failed = [];
-  for (const id of studentIds) {
+  for (const id of holderIds) {
     // Sequential on purpose: the serial counter must not race itself.
     // eslint-disable-next-line no-await-in-loop
-    const out = await cards.issue(id, { issuedBy: req.user.id, validUntil });
-    if (out.error) failed.push({ student_id: id, error: out.error });
-    else issued.push({ student_id: id, ...out });
+    const out = await cards.issue(id, { holderType, issuedBy: req.user.id, validUntil });
+    if (out.error) failed.push({ holder_id: id, error: out.error });
+    else issued.push({ holder_id: id, student_id: holderType === 'student' ? id : null, ...out });
   }
-  await audit(req, 'idcard.issue', 'student', studentIds.join(','), { count: issued.length });
+  await audit(req, 'idcard.issue', holderType, holderIds.join(','), { count: issued.length });
   res.status(201).json({ issued: issued.length, failed, cards: issued });
+}));
+
+// The staff list with their current card, mirroring the student view.
+router.get('/staff', can('idcards.view'), asyncHandler(async (req, res) => {
+  const { page, limit, offset } = paginate(req, 50);
+  const where = ["t.status IN ('active','on_leave')"];
+  const params = [];
+  if (req.query.q) {
+    where.push('(u.full_name LIKE ? OR t.employee_id LIKE ? OR c.serial LIKE ?)');
+    const like = `%${req.query.q}%`;
+    params.push(like, like, like);
+  }
+  if (req.query.state === 'issued') where.push('c.id IS NOT NULL');
+  if (req.query.state === 'missing') where.push('c.id IS NULL');
+
+  const from = `
+      FROM staff t
+      JOIN users u ON u.id = t.user_id
+      LEFT JOIN id_cards c ON c.staff_id = t.id AND c.status = 'active'
+      LEFT JOIN departments d ON d.id = t.department_id
+      WHERE ${where.join(' AND ')}`;
+
+  const rows = await db.query(
+    `SELECT t.id AS staff_id, t.employee_id, t.designation, t.staff_type,
+            u.full_name, u.avatar_path, d.name AS department_name,
+            c.id AS card_id, c.serial, c.status AS card_status, c.issue_no,
+            c.nfc_uid, c.valid_until, c.issued_at, c.last_used_at
+       ${from}
+      ORDER BY u.full_name LIMIT ${limit} OFFSET ${offset}`, params,
+  );
+  const count = await db.one(`SELECT COUNT(*) AS total ${from}`, params);
+  const stats = await db.one(
+    `SELECT COUNT(*) AS people, SUM(c.id IS NOT NULL) AS issued
+       FROM staff t LEFT JOIN id_cards c ON c.staff_id = t.id AND c.status = 'active'
+      WHERE t.status IN ('active','on_leave')`,
+  );
+  res.json({
+    data: rows,
+    page,
+    limit,
+    total: Number(count.total),
+    summary: { students: Number(stats.people), issued: Number(stats.issued || 0) },
+  });
+}));
+
+// Live board: what the readers have seen today, newest first, plus a count of
+// who is currently inside according to the staff clock.
+router.get('/live', can('attendance.report'), asyncHandler(async (req, res) => {
+  const since = req.query.since ? Number(req.query.since) : 0;
+  const rows = await db.query(
+    `SELECT ck.id, ck.result, ck.created_at, ck.source,
+            COALESCE(su.full_name, tu.full_name) AS name,
+            COALESCE(s.admission_no, t.employee_id) AS ref,
+            CASE WHEN ck.staff_id IS NOT NULL THEN 'staff' ELSE 'student' END AS who,
+            c.code AS course_code, r.name AS room_name, d.name AS device_name
+       FROM attendance_checkins ck
+       LEFT JOIN students s ON s.id = ck.student_id
+       LEFT JOIN users su ON su.id = s.user_id
+       LEFT JOIN staff t ON t.id = ck.staff_id
+       LEFT JOIN users tu ON tu.id = t.user_id
+       LEFT JOIN course_offerings o ON o.id = ck.offering_id
+       LEFT JOIN courses c ON c.id = o.course_id
+       LEFT JOIN attendance_devices d ON d.id = ck.device_id
+       LEFT JOIN rooms r ON r.id = d.room_id
+      WHERE ck.created_at >= CURDATE() AND ck.id > ?
+      ORDER BY ck.id DESC LIMIT 40`, [since],
+  );
+  const totals = await db.one(
+    `SELECT
+       SUM(result IN ('present','late')) AS students_marked,
+       SUM(result = 'checked_in') AS staff_in,
+       SUM(result = 'checked_out') AS staff_out,
+       SUM(result NOT IN ('present','late','checked_in','checked_out','duplicate')) AS refused
+     FROM attendance_checkins WHERE created_at >= CURDATE()`,
+  );
+  const onSite = await db.one(
+    'SELECT COUNT(*) AS n FROM staff_attendance WHERE work_date = CURDATE() AND check_in IS NOT NULL AND check_out IS NULL',
+  );
+  res.json({
+    data: rows,
+    lastId: rows.length ? rows[0].id : since,
+    totals: {
+      studentsMarked: Number(totals.students_marked || 0),
+      staffIn: Number(totals.staff_in || 0),
+      staffOut: Number(totals.staff_out || 0),
+      refused: Number(totals.refused || 0),
+      staffOnSite: Number(onSite.n || 0),
+    },
+  });
 }));
 
 router.patch('/:id', can('idcards.manage'), asyncHandler(async (req, res) => {
@@ -202,7 +294,7 @@ router.delete('/devices/:id', can('devices.manage'), asyncHandler(async (req, re
 
 // --- Check-in log ----------------------------------------------------------
 
-router.get('/checkins', can('attendance.view'), asyncHandler(async (req, res) => {
+router.get('/checkins', can('attendance.report'), asyncHandler(async (req, res) => {
   const { page, limit, offset } = paginate(req, 50);
   const where = [];
   const params = [];

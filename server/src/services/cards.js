@@ -3,9 +3,10 @@ const crypto = require('crypto');
 const db = require('../config/db');
 const { nextNumber } = require('./ledger');
 
-// Student ID cards. The QR carries a random uid, never the admission number:
-// a printed card can be photographed, so the code has to be worthless without
-// a registered device behind it, and revocable on its own.
+// ID cards for students and staff. The QR carries a random uid, never the
+// admission or employee number: a printed card can be photographed, so the
+// code has to be worthless without a registered device behind it, and
+// revocable on its own.
 const PREFIX = 'ACO';
 const TOKEN = 'AC1'; // payload version, so a future card format is distinguishable
 
@@ -25,14 +26,26 @@ function parsePayload(raw) {
   return null;
 }
 
+// One shape for both kinds of holder, so everything downstream - the kiosk,
+// the PDF, the check-in log - reads the same fields whoever the card is for.
 const CARD_SELECT = `
-  SELECT c.*, s.admission_no, s.roll_no, s.program_id, s.section_id, s.batch_id,
-         s.status AS student_status, u.id AS user_id, u.full_name, u.avatar_path,
+  SELECT c.*,
+         COALESCE(su.full_name, tu.full_name) AS full_name,
+         COALESCE(su.avatar_path, tu.avatar_path) AS avatar_path,
+         COALESCE(s.admission_no, t.employee_id) AS holder_ref,
+         CASE WHEN c.staff_id IS NOT NULL THEN 'staff' ELSE 'student' END AS holder_type,
+         s.admission_no, s.roll_no, s.program_id, s.section_id, s.batch_id,
+         s.status AS student_status,
+         t.employee_id, t.designation, t.staff_type, t.status AS staff_status,
+         d.name AS department_name,
          p.name AS program_name, p.code AS program_code,
          sec.name AS section_name, b.name AS batch_name
     FROM id_cards c
-    JOIN students s ON s.id = c.student_id
-    JOIN users u ON u.id = s.user_id
+    LEFT JOIN students s ON s.id = c.student_id
+    LEFT JOIN users su ON su.id = s.user_id
+    LEFT JOIN staff t ON t.id = c.staff_id
+    LEFT JOIN users tu ON tu.id = t.user_id
+    LEFT JOIN departments d ON d.id = t.department_id
     LEFT JOIN programs p ON p.id = s.program_id
     LEFT JOIN sections sec ON sec.id = s.section_id
     LEFT JOIN batches b ON b.id = s.batch_id`;
@@ -57,29 +70,34 @@ async function resolve(rawCode) {
 
 // Issuing again replaces the old card: the previous uid stops working the
 // moment the new one is printed, which is the point of a reissue.
-async function issue(studentId, { issuedBy = null, validUntil = null, reason = 'new' } = {}) {
+async function issue(holderId, { holderType = 'student', issuedBy = null, validUntil = null } = {}) {
+  const staff = holderType === 'staff';
+  const column = staff ? 'staff_id' : 'student_id';
+
   return db.tx(async (t) => {
-    const student = await t.one('SELECT id FROM students WHERE id = ?', [studentId]);
-    if (!student) return { error: 'Student not found' };
+    const holder = await t.one(
+      `SELECT id FROM ${staff ? 'staff' : 'students'} WHERE id = ?`, [holderId],
+    );
+    if (!holder) return { error: staff ? 'Staff member not found' : 'Student not found' };
 
     const current = await t.one(
-      "SELECT * FROM id_cards WHERE student_id = ? AND status = 'active' ORDER BY id DESC LIMIT 1",
-      [studentId],
+      `SELECT * FROM id_cards WHERE ${column} = ? AND status = 'active' ORDER BY id DESC LIMIT 1`,
+      [holderId],
     );
     if (current) {
-      await t.exec(
-        "UPDATE id_cards SET status = 'replaced', revoked_at = NOW() WHERE id = ?", [current.id],
-      );
+      await t.exec("UPDATE id_cards SET status = 'replaced', revoked_at = NOW() WHERE id = ?", [current.id]);
     }
 
     const serial = await nextNumber(t, 'id_cards', 'serial', PREFIX);
     const uid = newUid();
     const res = await t.exec(
-      `INSERT INTO id_cards (student_id, serial, uid, issue_no, valid_until, issued_by)
+      `INSERT INTO id_cards (${column}, serial, uid, issue_no, valid_until, issued_by)
        VALUES (?,?,?,?,?,?)`,
-      [studentId, serial, uid, current ? Number(current.issue_no) + 1 : 1, validUntil, issuedBy],
+      [holderId, serial, uid, current ? Number(current.issue_no) + 1 : 1, validUntil, issuedBy],
     );
-    return { id: res.insertId, serial, uid, replaced: current ? current.serial : null, reason };
+    return {
+      id: res.insertId, serial, uid, holder_type: holderType, replaced: current ? current.serial : null,
+    };
   });
 }
 

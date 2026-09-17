@@ -45,21 +45,75 @@ async function currentSlots(studentId, dayOfWeek) {
 async function log(row) {
   await db.exec(
     `INSERT INTO attendance_checkins
-       (card_id, student_id, device_id, scanned_by, offering_id, session_id, result, source, ip)
-     VALUES (?,?,?,?,?,?,?,?,?)`,
-    [row.card_id || null, row.student_id || null, row.device_id || null, row.scanned_by || null,
-      row.offering_id || null, row.session_id || null, row.result, row.source || 'kiosk', row.ip || null],
+       (card_id, student_id, staff_id, device_id, scanned_by, offering_id, session_id, result, source, ip)
+     VALUES (?,?,?,?,?,?,?,?,?,?)`,
+    [row.card_id || null, row.student_id || null, row.staff_id || null, row.device_id || null,
+      row.scanned_by || null, row.offering_id || null, row.session_id || null,
+      row.result, row.source || 'kiosk', row.ip || null],
   ).catch((err) => console.error('[checkin] log failed', err.message));
 }
 
 function student(card) {
   return {
-    id: card.student_id,
+    id: card.student_id || card.staff_id,
+    type: card.holder_type,
     name: card.full_name,
-    admission_no: card.admission_no,
-    program: card.program_name,
-    section: card.section_name,
+    admission_no: card.holder_ref,
+    program: card.holder_type === 'staff' ? card.designation : card.program_name,
+    section: card.holder_type === 'staff' ? card.department_name : card.section_name,
     photo: card.avatar_path || null,
+  };
+}
+
+// A staff card at a reader is a working-day clock: the first tap is the
+// arrival, a later one is the departure. Taps in between change nothing, so
+// walking past the door twice cannot shorten someone's day.
+async function staffTap(card, base, now) {
+  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:00`;
+  const minGapMinutes = 5;
+
+  const outcome = await db.tx(async (t) => {
+    const row = await t.one(
+      'SELECT * FROM staff_attendance WHERE staff_id = ? AND work_date = ?', [card.staff_id, date],
+    );
+    if (!row) {
+      await t.exec(
+        `INSERT INTO staff_attendance (staff_id, work_date, check_in, status, remarks)
+         VALUES (?,?,?, 'present', 'Checked in by card')`,
+        [card.staff_id, date, time],
+      );
+      return { result: 'checked_in', at: time };
+    }
+    if (!row.check_in) {
+      await t.exec('UPDATE staff_attendance SET check_in = ?, remarks = ? WHERE id = ?',
+        [time, 'Checked in by card', row.id]);
+      return { result: 'checked_in', at: time };
+    }
+    // Too soon after arriving to be a real departure.
+    const inMinutes = toMinutes(row.check_in);
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    if (nowMinutes - inMinutes < minGapMinutes) {
+      return { result: 'duplicate', at: String(row.check_in).slice(0, 5) };
+    }
+    await t.exec('UPDATE staff_attendance SET check_out = ? WHERE id = ?', [time, row.id]);
+    return { result: 'checked_out', at: time, since: String(row.check_in).slice(0, 5) };
+  });
+
+  await db.exec('UPDATE id_cards SET last_used_at = NOW() WHERE id = ?', [card.id]).catch(() => {});
+  await log({ ...base, result: outcome.result });
+
+  const hhmmNow = String(outcome.at).slice(0, 5);
+  return {
+    ok: true,
+    result: outcome.result,
+    message: outcome.result === 'checked_in'
+      ? `Checked in at ${hhmmNow}.`
+      : outcome.result === 'checked_out'
+        ? `Checked out at ${hhmmNow}${outcome.since ? ` — in since ${outcome.since}` : ''}.`
+        : `Already checked in at ${hhmmNow}.`,
+    student: student(card),
+    session: null,
   };
 }
 
@@ -89,6 +143,26 @@ async function tap({ code, device = null, scannedBy = null, offeringId = null, s
     await log({ ...base, result: 'inactive_card' });
     return { ok: false, result: 'inactive_card', message: 'This card has expired.', student: student(card) };
   }
+  if (card.holder_type === 'staff') {
+    base.staff_id = card.staff_id;
+    // A staff card in a class register is a mis-scan, not a clock-in: say so
+    // rather than quietly starting someone's working day.
+    if (offeringId) {
+      await log({ ...base, offering_id: offeringId, result: 'not_enrolled' });
+      return {
+        ok: false,
+        result: 'not_enrolled',
+        message: 'That is a staff card. Staff check in at a door device, not into a class register.',
+        student: student(card),
+      };
+    }
+    if (card.staff_status !== 'active' && card.staff_status !== 'on_leave') {
+      await log({ ...base, result: 'not_enrolled' });
+      return { ok: false, result: 'not_enrolled', message: 'This staff member is no longer active.', student: student(card) };
+    }
+    return staffTap(card, base, now);
+  }
+
   if (card.student_status !== 'active') {
     await log({ ...base, result: 'not_enrolled' });
     return { ok: false, result: 'not_enrolled', message: 'This student is not currently active.', student: student(card) };

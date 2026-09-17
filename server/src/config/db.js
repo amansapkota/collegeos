@@ -2,6 +2,23 @@
 const mysql = require('mysql2/promise');
 const env = require('./env');
 
+// MySQL is told the same offset the process runs in, so NOW(), CURDATE() and
+// every DATETIME round-trip mean the same wall clock as the app. A named zone
+// would need MySQL's timezone tables loaded, which they usually are not.
+function currentOffset(tz) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'longOffset' })
+      .formatToParts(new Date());
+    const name = (parts.find((p) => p.type === 'timeZoneName') || {}).value || '';
+    const match = name.match(/GMT([+-]\d{2}:\d{2})/);
+    return match ? match[1] : '+00:00';
+  } catch (e) {
+    return '+00:00';
+  }
+}
+
+const OFFSET = currentOffset(env.tz);
+
 const pool = mysql.createPool({
   host: env.db.host,
   port: env.db.port,
@@ -13,9 +30,15 @@ const pool = mysql.createPool({
   queueLimit: 0,
   charset: 'utf8mb4_unicode_ci',
   dateStrings: ['DATE'],
-  timezone: 'local',
+  timezone: OFFSET,
   supportBigNumbers: true,
   decimalNumbers: true,
+});
+
+pool.on('connection', (conn) => {
+  conn.query(`SET time_zone = '${OFFSET}'`, (err) => {
+    if (err) console.error('[db] could not set the session timezone:', err.message);
+  });
 });
 
 // mysql2 rejects `undefined` bind values outright. Positional inserts pass
@@ -59,4 +82,6 @@ async function tx(fn) {
   }
 }
 
-module.exports = { pool, query, one, exec, tx };
+module.exports = {
+  pool, query, one, exec, tx, tzOffset: OFFSET,
+};

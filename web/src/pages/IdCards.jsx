@@ -9,7 +9,7 @@ import {
 import { fmtDate, fmtDateTime, initials } from '../lib/format';
 
 import {
-  IdCard, Printer, RefreshCw, Nfc, ScanLine, CircleCheck, TriangleAlert, Users,
+  IdCard, Printer, RefreshCw, Nfc, ScanLine, CircleCheck, TriangleAlert, Users, UserCog,
 } from 'lucide-react';
 
 const CARD_TONE = { active: 'green', lost: 'amber', revoked: 'red', replaced: 'gray' };
@@ -23,29 +23,35 @@ export default function IdCards() {
   const [q, setQ] = useState('');
   const [state, setState] = useState('');
   const [sectionId, setSectionId] = useState('');
+  const [who, setWho] = useState('student');
   const [selected, setSelected] = useState([]);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState(null);
   const [nfcFor, setNfcFor] = useState(null);
   const [nfcValue, setNfcValue] = useState('');
 
-  const list = useFetch('/cards', {
-    page, q: q || undefined, state: state || undefined, section_id: sectionId || undefined,
-  }, [page, q, state, sectionId]);
+  const staffMode = who === 'staff';
+  const list = useFetch(staffMode ? '/cards/staff' : '/cards', {
+    page,
+    q: q || undefined,
+    state: state || undefined,
+    section_id: staffMode ? undefined : (sectionId || undefined),
+  }, [who, page, q, state, sectionId]);
   const sections = useFetch('/academics/sections', { limit: 200 });
 
   const rows = (list.data && list.data.data) || [];
   const summary = (list.data && list.data.summary) || { students: 0, issued: 0 };
   const pending = summary.students - summary.issued;
 
+  const idOf = (r) => (staffMode ? r.staff_id : r.student_id);
   const toggle = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
-  const allShown = rows.length > 0 && rows.every((r) => selected.includes(r.student_id));
+  const allShown = rows.length > 0 && rows.every((r) => selected.includes(idOf(r)));
 
   const issue = async (studentIds) => {
     if (!studentIds.length) return;
     setBusy(true);
     try {
-      const res = await api.post('/cards/issue', { student_ids: studentIds });
+      const res = await api.post('/cards/issue', { holder_type: who, holder_ids: studentIds });
       toast.success(`${res.issued} card(s) issued`);
       if (res.failed.length) toast.error(`${res.failed.length} could not be issued`);
       setSelected([]);
@@ -89,15 +95,15 @@ export default function IdCards() {
   };
 
   const printUrl = selected.length
-    ? `/api/files/doc/idcards.pdf?ids=${rows.filter((r) => selected.includes(r.student_id) && r.card_id).map((r) => r.card_id).join(',')}`
+    ? `/api/files/doc/idcards.pdf?ids=${rows.filter((r) => selected.includes(idOf(r)) && r.card_id).map((r) => r.card_id).join(',')}`
     : null;
 
   return (
     <>
       <PageHeader
-        title="Student ID cards"
+        title={staffMode ? 'Staff ID cards' : 'Student ID cards'}
         icon={IdCard}
-        subtitle="Issue, print and revoke the cards students tap to check in"
+        subtitle="Issue, print and revoke the cards people tap to check in"
         actions={(
           <div className="flex flex-wrap items-center gap-2">
             {selected.length > 0 && (
@@ -123,8 +129,25 @@ export default function IdCards() {
         )}
       />
 
+      <div className="mb-5 inline-flex rounded-xl border border-ink-200 bg-white p-1 dark:border-white/10 dark:bg-ink-900">
+        {[['student', 'Students', Users], ['staff', 'Staff', UserCog]].map(([value, label, Icon]) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => { setWho(value); setPage(1); setSelected([]); }}
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition ${
+              who === value
+                ? 'bg-brand-600 text-white shadow-sm'
+                : 'text-ink-600 hover:bg-ink-100 dark:text-ink-300 dark:hover:bg-white/[0.06]'
+            }`}
+          >
+            <Icon className="h-4 w-4" /> {label}
+          </button>
+        ))}
+      </div>
+
       <div className="stagger mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Stat label="Active students" value={summary.students} icon={Users} />
+        <Stat label={staffMode ? 'Staff on the roll' : 'Active students'} value={summary.students} icon={Users} />
         <Stat label="Cards issued" value={summary.issued} tone="good" icon={CircleCheck} />
         <Stat label="Still to issue" value={pending} tone={pending > 0 ? 'warn' : 'good'} icon={TriangleAlert} />
       </div>
@@ -134,7 +157,7 @@ export default function IdCards() {
           <SearchInput
             value={q}
             onChange={(v) => { setQ(v); setPage(1); }}
-            placeholder="Name, admission no. or card serial…"
+            placeholder={staffMode ? 'Name, employee no. or card serial…' : 'Name, admission no. or card serial…'}
             className="min-w-[240px] flex-1"
           />
           <Select
@@ -147,6 +170,7 @@ export default function IdCards() {
               { value: 'missing', label: 'No card yet' },
             ]}
           />
+          {!staffMode && (
           <Select
             aria-label="Section"
             value={sectionId}
@@ -154,6 +178,7 @@ export default function IdCards() {
             placeholder="All sections"
             options={((sections.data && sections.data.data) || []).map((s) => ({ value: s.id, label: s.name }))}
           />
+          )}
         </div>
 
         {list.loading && <div className="p-4"><Loading rows={6} /></div>}
@@ -162,9 +187,9 @@ export default function IdCards() {
         {list.data && !list.loading && (
           <>
             <Table
-              keyField="student_id"
+              keyField={staffMode ? 'staff_id' : 'student_id'}
               rows={rows}
-              empty={<EmptyState icon={IdCard} title="No students match" message="Try a different filter." />}
+              empty={<EmptyState icon={IdCard} title="Nobody matches" message="Try a different filter." />}
               columns={[
                 {
                   key: 'pick',
@@ -175,8 +200,8 @@ export default function IdCards() {
                       className="h-4 w-4 rounded border-ink-300"
                       checked={allShown}
                       onChange={() => setSelected(allShown
-                        ? selected.filter((id) => !rows.some((r) => r.student_id === id))
-                        : [...new Set([...selected, ...rows.map((r) => r.student_id)])])}
+                        ? selected.filter((id) => !rows.some((r) => idOf(r) === id))
+                        : [...new Set([...selected, ...rows.map(idOf)])])}
                     />
                   ),
                   className: 'w-10',
@@ -185,14 +210,14 @@ export default function IdCards() {
                       type="checkbox"
                       aria-label={`Select ${r.full_name}`}
                       className="h-4 w-4 rounded border-ink-300"
-                      checked={selected.includes(r.student_id)}
-                      onChange={() => toggle(r.student_id)}
+                      checked={selected.includes(idOf(r))}
+                      onChange={() => toggle(idOf(r))}
                     />
                   ),
                 },
                 {
                   key: 'full_name',
-                  header: 'Student',
+                  header: staffMode ? 'Staff member' : 'Student',
                   render: (r) => (
                     <div className="flex min-w-0 items-center gap-3">
                       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
@@ -201,7 +226,9 @@ export default function IdCards() {
                       <div className="min-w-0">
                         <p className="truncate font-medium text-ink-900 dark:text-white">{r.full_name}</p>
                         <p className="truncate text-xs text-ink-500">
-                          {r.admission_no}{r.program_name ? ` · ${r.program_name}` : ''}{r.section_name ? ` · ${r.section_name}` : ''}
+                          {staffMode
+                            ? [r.employee_id, r.designation, r.department_name].filter(Boolean).join(' · ')
+                            : [r.admission_no, r.program_name, r.section_name].filter(Boolean).join(' · ')}
                         </p>
                       </div>
                     </div>
@@ -252,7 +279,7 @@ export default function IdCards() {
                           Lost
                         </ConfirmButton>
                       )}
-                      <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={() => issue([r.student_id])}>
+                      <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={() => issue([idOf(r)])}>
                         {r.card_id ? <><RefreshCw /> Reissue</> : 'Issue'}
                       </button>
                     </div>

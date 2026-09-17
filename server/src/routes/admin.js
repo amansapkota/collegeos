@@ -10,6 +10,7 @@ const { V } = require('../utils/validate');
 const mail = require('../services/mail');
 const settings = require('../services/settings');
 const sms = require('../services/sms');
+const { makeUploader, relPath, IMAGE_TYPES } = require('../middleware/upload');
 
 const router = express.Router();
 
@@ -260,6 +261,25 @@ router.get('/reports/attendance-shortfall', can('reports.view', 'attendance.repo
     .filter((r) => r.percent !== null && r.percent < threshold)
     .sort((a, b) => a.percent - b.percent);
   res.json({ threshold, data });
+}));
+
+// The college's own logo, used on every printed document and ID card. Stored
+// as a file rather than a URL because pdfkit has to read the bytes, and a
+// remote logo would make a printout depend on someone else's server.
+const logoUpload = makeUploader('branding', { allow: IMAGE_TYPES, maxMb: 3 });
+
+router.post('/settings/logo', can('settings.manage'), logoUpload.single('file'), asyncHandler(async (req, res) => {
+  if (!req.file) throw ApiError.unprocessable('Choose an image file');
+  const rel = relPath(req.file);
+  await settings.set('institution.logo_file', rel);
+  await audit(req, 'settings.logo', 'settings', null, { path: rel });
+  res.json({ ok: true, logo_file: rel });
+}));
+
+router.delete('/settings/logo', can('settings.manage'), asyncHandler(async (req, res) => {
+  await settings.set('institution.logo_file', null);
+  await audit(req, 'settings.logo_removed', 'settings', null, {});
+  res.json({ ok: true });
 }));
 
 // =========================================================================

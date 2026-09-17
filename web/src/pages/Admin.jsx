@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
@@ -13,7 +13,7 @@ import { useAuth } from '../context/AuthContext';
 import { ReportSummaryCard } from '../components/AIWidgets';
 
 import {
-  CircleCheck, CreditCard, KeyRound, Mail, ScrollText, ShieldCheck,
+  CircleCheck, CreditCard, KeyRound, Mail, ScrollText, ShieldCheck, Upload,
 } from 'lucide-react';
 
 // =========================================================================
@@ -354,6 +354,86 @@ const SETTING_FIELDS = [
   ] },
 ];
 
+// The logo that goes on printed documents and ID cards. It has to be a file
+// the server can read, not a link: a printout must not depend on someone
+// else's web server still being up.
+function LogoSetting({ canManage }) {
+  const toast = useToast();
+  const { data, loading, refetch } = useFetch('/admin/settings');
+  const fileRef = useRef(null);
+  const [busy, setBusy] = useState(false);
+
+  const current = data && data.institution ? data.institution['institution.logo_file'] : null;
+
+  const upload = async (file) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      await api.upload('/admin/settings/logo', fd);
+      toast.success('Logo saved — new documents will use it');
+      refetch();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    try {
+      await api.del('/admin/settings/logo');
+      toast.success('Logo removed');
+      refetch();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card title="Printed logo" subtitle="Used on invoices, receipts, transcripts, payslips and ID cards.">
+      {loading ? <Loading rows={2} /> : (
+        <div className="flex flex-wrap items-center gap-5">
+          <div className="grid h-20 w-40 place-items-center rounded-xl border border-ink-200 bg-white p-2 dark:border-white/10">
+            {current
+              ? <img src={api.fileUrl(current)} alt="Institution logo" className="max-h-16 w-auto object-contain" />
+              : <span className="text-xs text-ink-400">Astra Cloud default</span>}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm text-ink-600 dark:text-ink-300">
+              A wide PNG with a transparent background prints best. Up to 3 MB.
+            </p>
+            {canManage && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={() => fileRef.current && fileRef.current.click()}>
+                  {busy ? <Spinner className="h-4 w-4" /> : <Upload />} {current ? 'Replace' : 'Upload'} logo
+                </button>
+                {current && (
+                  <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={remove}>
+                    Use the default
+                  </button>
+                )}
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(e) => upload(e.target.files && e.target.files[0])}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 export function Settings() {
   const { can } = useAuth();
   const toast = useToast();
@@ -419,6 +499,10 @@ export function Settings() {
           </>
         )}
       />
+
+      <div className="mb-4">
+        <LogoSetting canManage={can('settings.manage')} />
+      </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {SETTING_FIELDS.map((g) => (

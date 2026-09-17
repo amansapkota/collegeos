@@ -1,6 +1,12 @@
 'use strict';
 require('dotenv').config();
 
+// Set before anything in the process reads a clock. A college's timetables,
+// registers and due dates are wall-clock facts in its own timezone, and the
+// server this runs on is set to UTC; every entry point loads this file first,
+// so putting it here covers the API, the migration and the seed alike.
+process.env.TZ = process.env.TZ || process.env.APP_TZ || 'Asia/Kathmandu';
+
 function required(name, fallback) {
   const v = process.env[name] ?? fallback;
   if (v === undefined || v === '') {
@@ -29,6 +35,11 @@ const env = {
     accessTtl: process.env.JWT_ACCESS_TTL || '30m',
     refreshDays: parseInt(process.env.JWT_REFRESH_DAYS || '14', 10),
   },
+
+  // The college's wall-clock timezone. Timetables, registers, fee due dates
+  // and "today" are all local facts, so the process and its database session
+  // both run here rather than in whatever zone the server happens to use.
+  tz: process.env.TZ || process.env.APP_TZ || 'Asia/Kathmandu',
 
   uploads: {
     dir: process.env.UPLOAD_DIR || require('path').join(__dirname, '..', '..', 'storage', 'uploads'),
